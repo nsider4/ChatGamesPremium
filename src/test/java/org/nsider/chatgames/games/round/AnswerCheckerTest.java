@@ -109,4 +109,20 @@ class AnswerCheckerTest {
         assertEquals(CORRECT, AnswerChecker.check(word("Creeper"), "Cre​eper", true));
         assertEquals(CORRECT, AnswerChecker.check(word("Creeper"), "﻿Creeper‍", true));
     }
+
+    @Test
+    void wholeNumbersMayUseThousandsSeparators() {
+        Round round = Round.builder(GameType.MATH, "3946833").build();
+        assertEquals(CORRECT, AnswerChecker.check(round, "3,946,833", false));
+        assertEquals(CORRECT, AnswerChecker.check(round, "3.946.833", false));
+        assertEquals(CORRECT, AnswerChecker.check(round, "3'946'833", false));
+        assertEquals(CORRECT, AnswerChecker.check(round, "3 946 833", false));
+        assertEquals(CORRECT, AnswerChecker.check(round, "3,946,833.", false));
+        assertEquals(CORRECT, AnswerChecker.check(word("-12500"), "-12,500", false));
+        assertEquals(CORRECT, AnswerChecker.check(word("12,500"), "12500", false));
+        // Only real groups of three, with one separator throughout
+        assertEquals(WRONG, AnswerChecker.check(round, "39,46,833", false));
+        assertEquals(WRONG, AnswerChecker.check(round, "3,946.833", false));
+        assertEquals(WRONG, AnswerChecker.check(word("15"), "1.5", false));
+    }
 }

@@ -13,7 +13,8 @@ import java.util.regex.Pattern;
  *
  * <p>Spaces are ignored (so "nether portal" matches "netherportal"), accents on
  * Latin letters are ignored (so "cafe" matches "café") and one trailing full stop,
- * exclamation or question mark is allowed. Colour codes and invisible characters
+ * exclamation or question mark is allowed. Whole numbers may be written with thousands
+ * separators ("12,500" or "12.500" for 12500). Colour codes and invisible characters
  * are ignored too: chat plugins add them before other plugins see the message. List
  * answers compare item by item, in order or not depending on the round.</p>
  */
@@ -34,6 +35,10 @@ public final class AnswerChecker {
     private static final Pattern AMPERSAND_CODES = Pattern.compile("(?i)&(?:#[0-9a-f]{6}|[0-9a-fk-or])");
     // Zero-width spaces, joiners, byte-order marks and the like
     private static final Pattern INVISIBLE = Pattern.compile("\\p{Cf}+");
+
+    // Digits grouped in threes by one repeated separator, so "1.5" stays a different answer from 15
+    private static final Pattern GROUPED_NUMBER = Pattern.compile("-?\\d{1,3}([,.'’])\\d{3}(?:\\1\\d{3})*");
+    private static final Pattern NUMBER_SEPARATORS = Pattern.compile("[,.'’]");
 
     private AnswerChecker() {}
 
@@ -61,14 +66,14 @@ public final class AnswerChecker {
         String cleaned = clean(input);
         if (cleaned.isEmpty()) return Result.WRONG;
 
-        String typed = normalize(cleaned);
+        String typed = ungroup(normalize(cleaned));
         boolean wrongCase = false;
         for (String answer : round.getAnswers()) {
             if (round.isListAnswer()) {
                 if (listsMatch(answer, cleaned, round.isOrderMatters(), caseSensitive)) return Result.CORRECT;
                 if (caseSensitive && listsMatch(answer, cleaned, round.isOrderMatters(), false)) wrongCase = true;
             } else {
-                String expected = normalize(answer);
+                String expected = ungroup(normalize(answer));
                 if (caseSensitive ? expected.equals(typed) : expected.equalsIgnoreCase(typed)) {
                     return Result.CORRECT;
                 }
@@ -87,6 +92,10 @@ public final class AnswerChecker {
     private static String normalize(String text) {
         String decomposed = Normalizer.normalize(text.replace(" ", ""), Normalizer.Form.NFD);
         return Normalizer.normalize(LATIN_ACCENTS.matcher(decomposed).replaceAll(""), Normalizer.Form.NFC);
+    }
+
+    private static String ungroup(String text) {
+        return GROUPED_NUMBER.matcher(text).matches() ? NUMBER_SEPARATORS.matcher(text).replaceAll("") : text;
     }
 
     private static boolean listsMatch(String answer, String input, boolean orderMatters, boolean caseSensitive) {

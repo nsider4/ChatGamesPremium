@@ -40,7 +40,8 @@ public final class AnswerHandler {
     /**
      * Handles a chat message.
      *
-     * @return true if it won a place (the caller may then hide the message)
+     * @return true if the message gives the answer away: it won a place, was the answer with the
+     *         wrong capitals, or repeated an answer that already won (the caller may then hide it)
      */
     public boolean onChat(@Nonnull Player player, @Nonnull String message) {
         Game game = plugin.getGameManager().getGame();
@@ -68,7 +69,10 @@ public final class AnswerHandler {
         Round round = game.getRound();
         GameSettings settings = game.getSettings();
         if (round == null || settings == null || game.isFinished()) return false;
-        if (game.hasResult(player.getUniqueId())) return false;
+        if (game.hasResult(player.getUniqueId())) {
+            // Said again by a winner while others are still guessing
+            return AnswerChecker.check(round, message, settings.isCaseSensitive()) != AnswerChecker.Result.WRONG;
+        }
         GameManager manager = plugin.getGameManager();
         if (!manager.gamesIsToggled(player) || !manager.worldEnabled(player)) return false;
 
@@ -76,7 +80,8 @@ public final class AnswerHandler {
         if (result == AnswerChecker.Result.WRONG_CASE) {
             MessageUtils.sendMessage(player, ConfigManager.getMessages().get(MessageKey.WRONG_CASE));
             GameSoundManager.playGameSound(player, "wrong-case");
-            return false;
+            // Only the capitals are off, so showing it would tell everyone else the answer
+            return true;
         }
         if (result != AnswerChecker.Result.CORRECT) return false;
 

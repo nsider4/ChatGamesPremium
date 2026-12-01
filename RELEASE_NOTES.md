@@ -1,3 +1,10 @@
+# ChatGames-Premium 2.0.6
+
+A small update that makes number answers easier to type and keeps answers out of sight. Nothing to change in your config files.
+
+- **Number answers accept thousands separators:** big answers in Math and Sequence, and any whole-number answer in your own word lists, can now be written the way players usually write numbers. For an answer of 3946833, `3,946,833`, `3.946.833`, `3'946'833` and `3 946 833` all win, as `3946833` still does. Only real groups of three digits count, with the same separator all the way through, so `1.5` is still a different answer from `15`.
+- **Answers stay hidden:** with `cancel-message-when-winning` on (the default), a winning answer is hidden from chat so no one can copy it. Two kinds of message still gave the answer away, and now they're hidden too. One is the answer with the wrong capitals in a case-sensitive game: the player still gets the "check your capitalization" message, but others no longer see `diamond` when the answer is `Diamond`. The other is a winner typing the answer again while others are still guessing in a game with several winners.
+
 # ChatGames-Premium 2.0.4
 
 A small update with a fix for chat plugins. Nothing to change in your config files.
