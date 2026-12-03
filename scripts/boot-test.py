@@ -26,7 +26,7 @@ sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 
 server_dir, java, server_jar, plugin_jar, *commands = sys.argv[1:]
 os.makedirs(os.path.join(server_dir, 'plugins'), exist_ok=True)
-shutil.copy(plugin_jar, os.path.join(server_dir, 'plugins', 'ChatGames-Premium.jar'))
+shutil.copy(plugin_jar, os.path.join(server_dir, 'plugins', os.environ.get('PLUGIN_FILE', 'ChatGames-Premium.jar')))
 with open(os.path.join(server_dir, 'eula.txt'), 'w') as f:
     f.write('eula=true\n')
 props = os.path.join(server_dir, 'server.properties')
