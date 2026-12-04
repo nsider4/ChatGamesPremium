@@ -1,11 +1,12 @@
 # ChatGames-Premium 2.0.7
 
-A small update for servers moving up from ChatGames Lite, with three fixes. Nothing to change in your config files.
+A small update for servers moving up from ChatGames Lite, with four fixes. Nothing to change in your config files.
 
 - **Upgrading from ChatGames Lite:** on its first start next to a `plugins/ChatGames` folder (and with no `plugins/ChatGames-Premium` folder yet), Premium sets itself up from Lite. Every setting, message, word list, trivia question and reward you changed in Lite is carried over, and your players keep their points, toggles and sound settings. A Lite 1.2.1 folder works too: its points move over by player, and names that never joined this server get their points the first time they join. If that 1.2.1 server used `use-permission-toplay: true`, note that `chatgames.play` is given to every player by default (1.2.1 left it to operators), so everyone can play until you take it from the default group (with LuckPerms: `lp group default permission set chatgames.play false`); the console reminds you. Everything Lite doesn't have keeps Premium's default, so the Premium-only games start switched on. The Lite folder is only read, never changed. The console lists anything that couldn't be carried. Remove the Lite jar afterwards; while it is still there, Premium reminds you on every start.
 - **Points kept for players still loading:** a player who won in the first moment after joining, while their data was still loading, could lose that win's points. They are kept now.
 - **Item rewards only for the winner:** a reward line with "give" as its second word, like `[broadcast] give it up for %player%!`, or a give for another player, was handed out as an item to the winner. Only `[consolecmd] give %player% <item>` lines (or with the winner's name) are item rewards now; every other line runs as written.
 - **Large rewards with a full inventory:** when a reward didn't fit in a full inventory, the rest was dropped as one oversized item, which 1.21+ and Folia servers fail to save (it vanished, with an error in the console). It now drops in normal stacks.
+- **Symbol answers ending in a mark:** a Random round with `character_type: SYMBOLIC` whose answer ended in `.`, `!` or `?` (like `a7#.`) couldn't be won, because the allowance for one extra full stop, `!` or `?` also took the answer's own last mark. Typing the answer exactly wins now.
 
 # ChatGames-Premium 2.0.6
 
