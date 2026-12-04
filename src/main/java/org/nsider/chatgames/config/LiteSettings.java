@@ -106,6 +106,10 @@ final class LiteSettings {
                 notCarried.add(name + " " + path + ": Premium has no such setting");
                 continue;
             }
+            // Lite turns automatic games off with 0 or less; in Premium only -1 does (0 means back-to-back games)
+            if (name.equals("config.yml") && path.equals("time_minutes") && value instanceof Number && ((Number) value).intValue() <= 0) {
+                value = -1;
+            }
             merged.set(path, value);
             count++;
         }

@@ -235,6 +235,19 @@ class LiteImportTest {
     }
 
     @Test
+    void automaticGamesOffInLiteStayOff() throws IOException {
+        // Lite turns the rotation off with any time_minutes of 0 or less; Premium only with -1 (0 is back-to-back games)
+        edit("config.yml", "time_minutes", 0);
+        LiteImport.run(premium, lite, RESOURCES);
+        assertEquals(-1, yaml("config.yml").getInt("time_minutes"));
+
+        edit("config.yml", "time_minutes", -5);
+        LiteImport.run(new File(plugins, "Premium2"), lite, RESOURCES);
+        assertEquals(-1, parsed(new String(Files.readAllBytes(new File(plugins, "Premium2/config.yml").toPath()),
+                StandardCharsets.UTF_8)).getInt("time_minutes"));
+    }
+
+    @Test
     void aCustomDatabaseNameIsKept() throws IOException {
         edit("config.yml", "SQLite.Filename", "points.db");
         edit("config.yml", "table_name", "cg_points");
