@@ -13,7 +13,8 @@ import java.util.regex.Pattern;
  *
  * <p>Spaces are ignored (so "nether portal" matches "netherportal"), accents on
  * Latin letters are ignored (so "cafe" matches "café") and one trailing full stop,
- * exclamation or question mark is allowed. Whole numbers may be written with thousands
+ * exclamation or question mark is allowed (an answer that itself ends in one still
+ * matches when typed exactly). Whole numbers may be written with thousands
  * separators ("12,500" or "12.500" for 12500). Colour codes and invisible characters
  * are ignored too: chat plugins add them before other plugins see the message. List
  * answers compare item by item, in order or not depending on the round.</p>
@@ -63,7 +64,16 @@ public final class AnswerChecker {
     }
 
     private static Result checkPlain(Round round, String input, boolean caseSensitive) {
-        String cleaned = clean(input);
+        String typed = input.trim();
+        String cleaned = clean(typed);
+        Result result = compare(round, cleaned, caseSensitive);
+        if (result == Result.CORRECT || cleaned.equals(typed)) return result;
+        // An answer that ends in the mark itself (a Random answer like "a7#.") still wins typed exactly
+        Result asTyped = compare(round, typed, caseSensitive);
+        return asTyped == Result.WRONG ? result : asTyped;
+    }
+
+    private static Result compare(Round round, String cleaned, boolean caseSensitive) {
         if (cleaned.isEmpty()) return Result.WRONG;
 
         String typed = ungroup(normalize(cleaned));

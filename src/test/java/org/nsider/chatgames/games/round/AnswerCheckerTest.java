@@ -36,6 +36,18 @@ class AnswerCheckerTest {
     }
 
     @Test
+    void anAnswerEndingInAMarkWinsWhenTypedExactly() {
+        // Random (SYMBOLIC) answers can end in . ! or ?, which a guess may otherwise lose
+        assertEquals(CORRECT, AnswerChecker.check(word("a7#."), "a7#.", true));
+        assertEquals(CORRECT, AnswerChecker.check(word("x!"), "x!", true));
+        assertEquals(CORRECT, AnswerChecker.check(word("x!"), "x!", false));
+        assertEquals(CORRECT, AnswerChecker.check(word("Q?"), "Q??", true), "and one more mark is still allowed");
+        assertEquals(WRONG_CASE, AnswerChecker.check(word("x!"), "X!", true));
+        assertEquals(WRONG, AnswerChecker.check(word("x!"), "x", true));
+        assertEquals(WRONG, AnswerChecker.check(word("x!"), "x!!!", true));
+    }
+
+    @Test
     void accentsOnLatinLettersAreIgnored() {
         assertEquals(CORRECT, AnswerChecker.check(word("Café"), "cafe", false));
         assertEquals(CORRECT, AnswerChecker.check(word("Araña"), "arana", false));
