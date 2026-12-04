@@ -12,6 +12,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.text.SimpleDateFormat;
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -152,27 +153,45 @@ public final class LiteLegacyMigration {
      * Matches 1.2.1 names to this server's players, ignoring case. When two players share a name
      * that way, only an exact-case match counts; otherwise the name is left unmatched.
      *
+     * <p>A Bedrock player's name has Floodgate's prefix ({@code .} or {@code *}), and 1.2.1 saved
+     * {@code .Name} as {@code Name}, so a name that matches no player is tried against the known
+     * names without one leading prefix character, by the same rules.</p>
+     *
      * @param names each known player's last name (null entries are skipped)
      */
     @Nonnull
     public static Function<String, UUID> knownPlayers(@Nonnull Map<UUID, String> names) {
         Map<String, List<Map.Entry<UUID, String>>> byName = new HashMap<>();
+        Map<String, List<Map.Entry<UUID, String>>> byUnprefixedName = new HashMap<>();
         for (Map.Entry<UUID, String> entry : names.entrySet()) {
-            if (entry.getValue() == null) continue;
-            byName.computeIfAbsent(entry.getValue().toLowerCase(Locale.ROOT), k -> new ArrayList<>()).add(entry);
+            String name = entry.getValue();
+            if (name == null) continue;
+            byName.computeIfAbsent(name.toLowerCase(Locale.ROOT), k -> new ArrayList<>()).add(entry);
+            if (name.length() > 1 && (name.charAt(0) == '.' || name.charAt(0) == '*')) {
+                String unprefixed = name.substring(1);
+                byUnprefixedName.computeIfAbsent(unprefixed.toLowerCase(Locale.ROOT), k -> new ArrayList<>())
+                        .add(new AbstractMap.SimpleImmutableEntry<>(entry.getKey(), unprefixed));
+            }
         }
         return name -> {
-            List<Map.Entry<UUID, String>> matches = byName.get(name.toLowerCase(Locale.ROOT));
-            if (matches == null) return null;
-            if (matches.size() == 1) return matches.get(0).getKey();
-            UUID exact = null;
-            for (Map.Entry<UUID, String> match : matches) {
-                if (!match.getValue().equals(name)) continue;
-                if (exact != null) return null;
-                exact = match.getKey();
-            }
-            return exact;
+            String key = name.toLowerCase(Locale.ROOT);
+            List<Map.Entry<UUID, String>> matches = byName.get(key);
+            // An exact name always wins, even when it can't be told apart; only then the prefixed names
+            return pick(matches != null ? matches : byUnprefixedName.get(key), name);
         };
+    }
+
+    /** The one player among those matching ignoring case: the only one, or the only exact-case one. */
+    private static UUID pick(List<Map.Entry<UUID, String>> matches, String name) {
+        if (matches == null) return null;
+        if (matches.size() == 1) return matches.get(0).getKey();
+        UUID exact = null;
+        for (Map.Entry<UUID, String> match : matches) {
+            if (!match.getValue().equals(name)) continue;
+            if (exact != null) return null;
+            exact = match.getKey();
+        }
+        return exact;
     }
 
     private static Map<String, YamlConfiguration> defaults(Function<String, InputStream> resources) throws IOException {

@@ -19,6 +19,7 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -29,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -307,6 +309,32 @@ class LiteImportTest {
         assertFalse(new File(premium, "half").exists());
         assertFalse(staging.exists());
         assertNotEquals(0, premium.list().length);
+    }
+
+    @Test
+    void bedrockPlayersMatchWithoutTheirFloodgatePrefix() {
+        UUID bedrock = UUID.randomUUID();
+        UUID star = UUID.randomUUID();
+        UUID javaNotch = UUID.randomUUID();
+        UUID bedrockNotch = UUID.randomUUID();
+        Map<UUID, String> offline = new HashMap<>();
+        offline.put(bedrock, ".BedrockSteve");
+        offline.put(star, "*Alex");
+        offline.put(javaNotch, "Notch");
+        offline.put(bedrockNotch, ".Notch");
+        offline.put(UUID.randomUUID(), ".Twin");
+        offline.put(UUID.randomUUID(), "*Twin");
+        offline.put(UUID.randomUUID(), "..Double");
+        Function<String, UUID> known = LiteLegacyMigration.knownPlayers(offline);
+
+        // 1.2.1 saved ".BedrockSteve" as "BedrockSteve": Bukkit drops the empty path segment
+        assertEquals(bedrock, known.apply("BedrockSteve"));
+        assertEquals(bedrock, known.apply("bedrocksteve"));
+        assertEquals(star, known.apply("Alex"));
+        assertEquals(star, known.apply("*Alex"));
+        assertEquals(javaNotch, known.apply("Notch"), "the exact name wins over a prefixed one");
+        assertNull(known.apply("Twin"), "two prefixed players: parked");
+        assertNull(known.apply("Double"), "one prefix character at most");
     }
 
     private void copy(String resource, File to) throws IOException {

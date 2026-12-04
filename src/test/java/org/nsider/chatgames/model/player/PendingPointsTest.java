@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.logging.Handler;
+import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
@@ -84,5 +85,46 @@ class PendingPointsTest {
 
         assertEquals(1, records.size());
         assertTrue(records.get(0).getMessage().startsWith("pending-points.yml could not be read"));
+    }
+
+    @Test
+    void bedrockPlayersMatchWithoutTheirFloodgatePrefix() throws IOException {
+        // 1.2.1 saved ".BedrockSteve" as "BedrockSteve": Bukkit drops the empty path segment
+        File file = file("BedrockSteve: 4\nAlex: 2\n");
+        PendingPoints pending = PendingPoints.load(file, LOG);
+
+        assertEquals(Integer.valueOf(4), pending.applyOnJoin(".bedrocksteve", UUID.randomUUID()));
+        assertEquals(Integer.valueOf(2), pending.applyOnJoin("*Alex", UUID.randomUUID()), "Floodgate's other common prefix");
+        assertFalse(file.exists());
+    }
+
+    @Test
+    void anExactNameWinsOverAPrefixedOne() throws IOException {
+        File file = file("'*Alex': 2\nAlex: 5\n");
+        PendingPoints pending = PendingPoints.load(file, LOG);
+
+        assertEquals(Integer.valueOf(2), pending.applyOnJoin("*Alex", UUID.randomUUID()), "only the exact name, not Alex's too");
+        assertNull(pending.applyOnJoin("..Alex", UUID.randomUUID()), "one prefix character at most");
+        assertNull(pending.applyOnJoin("_Alex", UUID.randomUUID()), "not a Floodgate prefix");
+        assertEquals(Integer.valueOf(5), pending.applyOnJoin("Alex", UUID.randomUUID()));
+    }
+
+    @Test
+    void saysAtStartupHowManyAreStillWaiting() throws IOException {
+        Logger plugin = quiet("PendingPointsTest.waiting");
+        List<LogRecord> records = new ArrayList<>();
+        plugin.addHandler(new Handler() {
+            @Override public void publish(LogRecord record) { records.add(record); }
+            @Override public void flush() {}
+            @Override public void close() {}
+        });
+
+        PendingPoints.load(file("Ghost: 3\nAlex: 7\n"), plugin);
+        PendingPoints.load(new File(folder, "missing.yml"), plugin);
+
+        assertEquals(1, records.size(), "nothing for a missing file");
+        assertEquals(Level.INFO, records.get(0).getLevel());
+        assertTrue(records.get(0).getMessage().startsWith("2 players' 1.2.1 points are still waiting in pending-points.yml"),
+                records.get(0).getMessage());
     }
 }
