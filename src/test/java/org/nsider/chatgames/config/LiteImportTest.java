@@ -18,18 +18,25 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -335,6 +342,55 @@ class LiteImportTest {
         assertEquals(javaNotch, known.apply("Notch"), "the exact name wins over a prefixed one");
         assertNull(known.apply("Twin"), "two prefixed players: parked");
         assertNull(known.apply("Double"), "one prefix character at most");
+    }
+
+    @Test
+    void warnsThatThePlayPermissionNowGoesToEveryoneFor121Only() throws IOException {
+        File old = new File(plugins, "old121");
+        assertTrue(old.mkdirs());
+        for (String name : OLD_FILES) copy("migration/1.2.1-changed/" + name, new File(old, name));
+        File config = new File(old, "config.yml");
+        String text = new String(Files.readAllBytes(config.toPath()), StandardCharsets.UTF_8);
+        Files.write(config.toPath(), text.replace("use-permission-toplay: false", "use-permission-toplay: true").getBytes(StandardCharsets.UTF_8));
+        List<LogRecord> records = new ArrayList<>();
+
+        LiteImport.run(premium, old, RESOURCES).log(captured(records), old);
+
+        assertTrue(yaml("config.yml").getBoolean("use-permission-toplay"), "still carried");
+        LogRecord warning = records.stream().filter(r -> r.getMessage().contains("chatgames.play")).findFirst().orElse(null);
+        assertNotNull(warning, records.toString());
+        assertEquals(Level.WARNING, warning.getLevel());
+        assertTrue(warning.getMessage().contains("lp group default permission set chatgames.play false"), warning.getMessage());
+    }
+
+    @Test
+    void noPermissionWarningWhenNothingChangesForThePlayers() throws IOException {
+        // Lite 2.0.0 already gave chatgames.play to everyone, as Premium does
+        edit("config.yml", "use-permission-toplay", true);
+        List<LogRecord> records = new ArrayList<>();
+        LiteImport.run(premium, lite, RESOURCES).log(captured(records), lite);
+        assertTrue(yaml("config.yml").getBoolean("use-permission-toplay"));
+
+        // A 1.2.1 folder that didn't ask for the permission
+        File old = new File(plugins, "old121");
+        assertTrue(old.mkdirs());
+        for (String name : OLD_FILES) copy("migration/1.2.1-changed/" + name, new File(old, name));
+        LiteImport.run(new File(plugins, "Premium2"), old, RESOURCES).log(captured(records), old);
+
+        assertTrue(records.stream().noneMatch(r -> r.getMessage().contains("chatgames.play")), records.toString());
+        assertEquals(2, records.stream().filter(r -> r.getLevel() == Level.INFO && r.getMessage().startsWith("Imported ChatGames Lite")).count());
+    }
+
+    private static Logger captured(List<LogRecord> records) {
+        Logger logger = Logger.getLogger("LiteImportTest.log");
+        logger.setUseParentHandlers(false); // keeps the build output clean
+        for (Handler handler : logger.getHandlers()) logger.removeHandler(handler);
+        logger.addHandler(new Handler() {
+            @Override public void publish(LogRecord record) { records.add(record); }
+            @Override public void flush() {}
+            @Override public void close() {}
+        });
+        return logger;
     }
 
     private void copy(String resource, File to) throws IOException {

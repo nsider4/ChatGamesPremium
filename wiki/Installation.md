@@ -75,7 +75,9 @@ restart. On its first start, when there is a `plugins/ChatGames` folder and no
   toggles and sound settings.
 - **Lite 1.2.1 works too.** Its old files are upgraded first, the same way Lite 2.0.0 does it. Points
   move to players this server knows by name; a name that never joined gets its points the first
-  time that player joins.
+  time that player joins. If it used `use-permission-toplay: true`, note that `chatgames.play` is
+  given to every player by default (1.2.1 left it to operators), so everyone can play until you take
+  it from the default group (with LuckPerms: `lp group default permission set chatgames.play false`).
 - **The Lite folder is left exactly as it was.** You can delete it once you're happy with Premium.
 - The console logs a summary, and lists any value Premium has no place for.
 

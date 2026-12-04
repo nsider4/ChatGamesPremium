@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.logging.Logger;
 
 import static org.nsider.chatgames.config.YamlText.parse;
 
@@ -84,6 +85,13 @@ public final class LiteImport {
             return "Imported ChatGames Lite from " + liteFolder.getPath() + ". Changed values carried: "
                     + (carried.length() == 0 ? "none (all defaults)" : carried) + "; " + points
                     + ". Premium-only games start switched on. The Lite folder was left as it was; remove the Lite jar.";
+        }
+
+        /** Writes the outcome to the console: problems and values not carried as warnings, then the summary. */
+        public void log(@Nonnull Logger logger, @Nonnull File liteFolder) {
+            for (String problem : problems) logger.warning("Lite import: " + problem);
+            for (String value : notCarried) logger.warning("Lite import, not carried: " + value);
+            logger.info(summary(liteFolder));
         }
     }
 

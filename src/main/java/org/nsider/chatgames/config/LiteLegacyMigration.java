@@ -24,6 +24,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
 import static org.nsider.chatgames.config.YamlText.leaves;
@@ -59,6 +60,15 @@ public final class LiteLegacyMigration {
     /** Present while a migration is under way; holds the backup folder's name. */
     static final String MARKER = ".upgrading-from-1.2.1";
 
+    /**
+     * 1.2.1 declared no permissions, so chatgames.play was op-only and use-permission-toplay: true
+     * kept games for the players given it. It is now granted to everyone by default.
+     */
+    static final String PLAY_PERMISSION_NOW_OPEN = "use-permission-toplay is true, so only players with chatgames.play"
+            + " can play. In 1.2.1 that permission was only for operators unless you gave it out; now every player has it"
+            + " by default, so everyone can play. To keep games for the players you chose, take it from everyone and give"
+            + " it to the groups that should play, e.g. with LuckPerms: lp group default permission set chatgames.play false";
+
     private static final String LEGACY = "legacy/1.2.1/";
     private static final String[] OLD_FILES = {"config.yml", "messages.yml", "words.yml", "rewards.yml", "pointsdata.yml"};
     /** Written in this order: games.yml last, since it marks the folder as upgraded. */
@@ -73,8 +83,19 @@ public final class LiteLegacyMigration {
         public int playersMoved;
         public int playersPending;
         public File backup;
-        /** What couldn't be carried and why; the originals are in the backup. */
+        /** What couldn't be carried and why (the originals are in the backup), and what now works differently. */
         public final List<String> problems = new ArrayList<>();
+
+        /** Writes the outcome to the console: each problem as a warning, then a one-line summary. */
+        public void log(@Nonnull Logger logger) {
+            for (String problem : problems) logger.warning("1.2.1 upgrade: " + problem);
+            StringBuilder files = new StringBuilder();
+            for (Map.Entry<String, Integer> file : carried.entrySet()) {
+                files.append(files.length() == 0 ? "" : ", ").append(file.getKey()).append(' ').append(file.getValue());
+            }
+            logger.info("Upgraded from 1.2.1. Changed values carried: " + files + ". Players moved: " + playersMoved
+                    + ", pending until they join: " + playersPending + ". Old files: " + backup.getPath());
+        }
     }
 
     /**
@@ -130,6 +151,7 @@ public final class LiteLegacyMigration {
 
         YamlConfiguration oldConfig = old(backup, "config.yml", result);
         if (oldConfig != null) keys.config(oldConfig, stock(resources, "config.yml"), changed(oldConfig, "config.yml", resources));
+        if (oldConfig != null && oldConfig.getBoolean("use-permission-toplay")) result.problems.add(PLAY_PERMISSION_NOW_OPEN);
         YamlConfiguration oldMessages = old(backup, "messages.yml", result);
         if (oldMessages != null) keys.messages(changed(oldMessages, "messages.yml", resources));
         YamlConfiguration oldWords = old(backup, "words.yml", result);

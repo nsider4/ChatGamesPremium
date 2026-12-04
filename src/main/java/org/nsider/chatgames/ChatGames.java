@@ -319,10 +319,7 @@ public final class ChatGames extends JavaPlugin {
             knownPlayer = LiteLegacyMigration.knownPlayers(names);
         }
         try {
-            LiteImport.Result result = LiteImport.run(getDataFolder(), lite, this::getResource, knownPlayer);
-            for (String problem : result.problems) getLogger().warning("Lite import: " + problem);
-            for (String value : result.notCarried) getLogger().warning("Lite import, not carried: " + value);
-            getLogger().info(result.summary(lite));
+            LiteImport.run(getDataFolder(), lite, this::getResource, knownPlayer).log(getLogger(), lite);
             return true;
         } catch (IOException | RuntimeException e) {
             getLogger().log(Level.SEVERE, "Could not import ChatGames Lite from " + lite.getPath() + "; nothing in it was changed."
