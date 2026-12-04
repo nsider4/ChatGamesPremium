@@ -20,6 +20,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
 /**
@@ -227,6 +228,45 @@ public final class PlayerRepository {
 
                 connection.commit();
             } catch (SQLException e) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollback) {
+                    // Keep the error that caused the rollback; it is the one worth reporting
+                    e.addSuppressed(rollback);
+                }
+                throw e;
+            } finally {
+                connection.setAutoCommit(autoCommit);
+            }
+        }
+    }
+
+    /**
+     * Sets the points and toggle of many players in one transaction, for the 1.2.1 upgrade: either
+     * every player is written or, on any failure, none is. A player with no row yet gets one, with
+     * sound on; everything else in their row is kept.
+     *
+     * @param stop checked before each player; once true, the transaction is rolled back
+     * @throws SQLException if a row can't be written or it was stopped; nothing was changed
+     */
+    void setMigrated(@Nonnull Map<UUID, MigratedPoints.Staged> players, @Nonnull BooleanSupplier stop) throws SQLException {
+        try (Connection connection = connections.get()) {
+            boolean autoCommit = connection.getAutoCommit();
+            connection.setAutoCommit(false);
+            try (PreparedStatement update = connection.prepareStatement(
+                         "UPDATE " + mainTable + " SET POINTS = ?, toggled = ? WHERE UUID = ?");
+                 PreparedStatement insert = connection.prepareStatement(
+                         "INSERT INTO " + mainTable + " (UUID, POINTS, toggled, sound) VALUES (?, ?, ?, ?)")) {
+                for (Map.Entry<UUID, MigratedPoints.Staged> player : players.entrySet()) {
+                    if (stop.getAsBoolean()) throw new SQLException("Stopped before every player was written");
+                    String id = player.getKey().toString();
+                    MigratedPoints.Staged staged = player.getValue();
+                    if (QueryUtils.executeUpdate(update, staged.points, staged.toggled, id) == 0) {
+                        QueryUtils.executeUpdate(insert, id, staged.points, staged.toggled, true);
+                    }
+                }
+                connection.commit();
+            } catch (SQLException | RuntimeException e) {
                 try {
                     connection.rollback();
                 } catch (SQLException rollback) {

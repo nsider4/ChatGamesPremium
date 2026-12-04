@@ -9,13 +9,17 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -145,5 +149,33 @@ class ChatGamesPlayerManagerTest {
         drain(); // the points are handed out in a task of their own
 
         assertEquals(5, repository.load(ghost).getPoints(), "the quit's save doesn't overwrite them");
+    }
+
+    @Test
+    void aMoveThatRunsOutOfTimeIsStoppedAndUndoneBeforeShutdownEnds() throws Exception {
+        File staged = folder.resolve("migrated-points.yml").toFile();
+        byte[] text = (UUID.randomUUID() + ":\n  points: 5\n" + UUID.randomUUID() + ":\n  points: 7\n").getBytes(StandardCharsets.UTF_8);
+        Files.write(staged.toPath(), text);
+        CountDownLatch release = new CountDownLatch(1);
+        ChatGamesPlayerManager.runAfterSaves(() -> {
+            try {
+                release.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+
+        assertFalse(ChatGamesPlayerManager.applyMigratedPoints(staged, 100, TimeUnit.MILLISECONDS));
+        release.countDown();
+        // What onDisable does next: once it returns, nothing may touch the database any more
+        ChatGamesPlayerManager.shutdown();
+
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + folder.resolve("manager.db"));
+             Statement statement = connection.createStatement();
+             ResultSet rs = statement.executeQuery("SELECT COUNT(*) FROM chatgames")) {
+            assertTrue(rs.next());
+            assertEquals(0, rs.getInt(1), "nothing was written");
+        }
+        assertArrayEquals(text, Files.readAllBytes(staged.toPath()), "kept for the next start");
     }
 }
