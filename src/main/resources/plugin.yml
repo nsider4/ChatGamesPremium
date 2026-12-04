@@ -6,6 +6,8 @@ api-version: '1.13'
 # All scheduling goes through ChatGamesScheduler, which uses Folia's region schedulers there
 folia-supported: true
 softdepend: [PlaceholderAPI, MythicMobs]
+# Enables before a leftover ChatGames Lite jar, so /chatgames belongs to Premium (Lite then turns itself off)
+loadbefore: [ChatGames]
 
 
 commands:
