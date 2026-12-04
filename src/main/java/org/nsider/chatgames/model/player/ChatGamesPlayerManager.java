@@ -21,6 +21,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Keeps online players' data in memory and moves it to and from the database.
@@ -36,14 +37,19 @@ public final class ChatGamesPlayerManager {
     private static final Map<UUID, ChatGamesPlayer> cache = new ConcurrentHashMap<>();
     // Who is online as far as join/quit have told us; Bukkit's own player list isn't safe to read off the main thread
     private static final Set<UUID> online = ConcurrentHashMap.newKeySet();
-    private static ChatGames plugin;
+    private static Logger logger;
     private static PlayerRepository repository;
     private static ExecutorService io;
 
     private ChatGamesPlayerManager() {}
 
     public static void initialize(@Nonnull ChatGames instance, @Nonnull PlayerRepository playerRepository) {
-        plugin = instance;
+        initialize(instance.getLogger(), playerRepository);
+    }
+
+    /** Without a plugin, for tests. */
+    static void initialize(@Nonnull Logger pluginLogger, @Nonnull PlayerRepository playerRepository) {
+        logger = pluginLogger;
         repository = playerRepository;
         io = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "ChatGames-PlayerData");
@@ -68,7 +74,14 @@ public final class ChatGamesPlayerManager {
      * Loads a player who just joined. Their data appears in {@link #get} a moment later.
      */
     public static void load(@Nonnull OfflinePlayer player) {
-        UUID uuid = player.getUniqueId();
+        // Milestones reached while offline (points given by an admin)
+        load(player.getUniqueId(), MilestoneUtils::payPendingLater);
+    }
+
+    /**
+     * @param loaded runs on the player-data thread once the player is cached and still online
+     */
+    static void load(@Nonnull UUID uuid, @Nonnull Consumer<UUID> loaded) {
         online.add(uuid);
         io.execute(() -> {
             try {
@@ -81,10 +94,9 @@ public final class ChatGamesPlayerManager {
                     if (cache.remove(uuid, data)) save(data);
                     return;
                 }
-                // Milestones reached while offline (points given by an admin)
-                MilestoneUtils.payPendingLater(uuid);
+                loaded.accept(uuid);
             } catch (SQLException e) {
-                plugin.getLogger().log(Level.SEVERE, "Could not load ChatGames data for " + player.getName(), e);
+                logger.log(Level.SEVERE, "Could not load ChatGames data for " + uuid, e);
             }
         });
     }
@@ -102,8 +114,12 @@ public final class ChatGamesPlayerManager {
      * Saves and forgets a player who left.
      */
     public static void unload(@Nonnull OfflinePlayer player) {
-        online.remove(player.getUniqueId());
-        ChatGamesPlayer data = cache.remove(player.getUniqueId());
+        unload(player.getUniqueId());
+    }
+
+    static void unload(@Nonnull UUID uuid) {
+        online.remove(uuid);
+        ChatGamesPlayer data = cache.remove(uuid);
         if (data != null) {
             save(data);
         }
@@ -138,7 +154,7 @@ public final class ChatGamesPlayerManager {
         io.shutdown();
         try {
             if (!io.awaitTermination(30, TimeUnit.SECONDS)) {
-                plugin.getLogger().severe("Timed out saving player data; some recent changes may be lost.");
+                logger.severe("Timed out saving player data; some recent changes may be lost.");
                 io.shutdownNow();
             }
         } catch (InterruptedException e) {
@@ -155,7 +171,7 @@ public final class ChatGamesPlayerManager {
             try {
                 task.run();
             } catch (RuntimeException e) {
-                plugin.getLogger().log(Level.SEVERE, "A ChatGames data task failed", e);
+                logger.log(Level.SEVERE, "A ChatGames data task failed", e);
             }
         });
     }
@@ -172,7 +188,7 @@ public final class ChatGamesPlayerManager {
             try {
                 rows = repository.topStat(stat, limit);
             } catch (SQLException e) {
-                plugin.getLogger().log(Level.SEVERE, "Could not read the " + stat + " leaderboard", e);
+                logger.log(Level.SEVERE, "Could not read the " + stat + " leaderboard", e);
                 rows = Collections.emptyList();
             }
             callback.accept(rows);
@@ -193,7 +209,7 @@ public final class ChatGamesPlayerManager {
             try {
                 callback.accept(repository.load(uuid));
             } catch (SQLException e) {
-                plugin.getLogger().log(Level.SEVERE, "Could not load ChatGames data for " + uuid, e);
+                logger.log(Level.SEVERE, "Could not load ChatGames data for " + uuid, e);
                 callback.accept(null);
             }
         });
@@ -211,11 +227,18 @@ public final class ChatGamesPlayerManager {
         }
         io.execute(() -> {
             try {
+                // Their join load may have finished while this waited in the queue; changing a second
+                // copy would be overwritten by the cached one's next save
+                ChatGamesPlayer nowCached = cache.get(uuid);
+                if (nowCached != null) {
+                    change.accept(nowCached);
+                    return;
+                }
                 ChatGamesPlayer data = repository.load(uuid);
                 change.accept(data);
                 repository.save(data.snapshot());
             } catch (SQLException e) {
-                plugin.getLogger().log(Level.SEVERE, "Could not update ChatGames data for " + uuid, e);
+                logger.log(Level.SEVERE, "Could not update ChatGames data for " + uuid, e);
             }
         });
     }
@@ -235,7 +258,7 @@ public final class ChatGamesPlayerManager {
                 }
                 result.complete(existed);
             } catch (SQLException e) {
-                plugin.getLogger().log(Level.SEVERE, "Could not delete ChatGames data for " + uuid, e);
+                logger.log(Level.SEVERE, "Could not delete ChatGames data for " + uuid, e);
                 result.completeExceptionally(e);
             }
         });
@@ -247,7 +270,7 @@ public final class ChatGamesPlayerManager {
             repository.save(snapshot);
         } catch (SQLException e) {
             data.restoreDirty(snapshot);
-            plugin.getLogger().log(Level.SEVERE, "Could not save ChatGames data for " + data.getUuid(), e);
+            logger.log(Level.SEVERE, "Could not save ChatGames data for " + data.getUuid(), e);
         }
     }
 }
