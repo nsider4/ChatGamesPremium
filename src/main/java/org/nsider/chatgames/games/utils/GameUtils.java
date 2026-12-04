@@ -88,7 +88,7 @@ public class GameUtils {
     private void processReward(Player player, String reward) {
         String[] parts = reward.split(" ");
 
-        if (isGiveCommand(parts)) {
+        if (isGiveCommand(parts, player.getName())) {
             giveItemReward(player, parts);
         } else {
             plugin.getRewardManager().executeCommand(reward, player);
@@ -96,17 +96,18 @@ public class GameUtils {
     }
 
     /**
-     * Checks if the reward command is a "give" command.
-     *
-     * @param parts The reward command split into parts.
-     * @return true if it's an item give command, false otherwise.
+     * @return true only for "[consolecmd] give <winner> <item> [amount]" lines, where the target
+     *         is %player% or the winner's name; every other line runs through executeCommand
      */
-    private boolean isGiveCommand(String[] parts) {
-        return parts.length >= 4 && parts[1].equalsIgnoreCase("give");
+    static boolean isGiveCommand(String[] parts, String winnerName) {
+        return parts.length >= 4
+                && parts[0].equals("[consolecmd]")
+                && parts[1].equalsIgnoreCase("give")
+                && (parts[2].equals("%player%") || parts[2].equalsIgnoreCase(winnerName));
     }
 
     /**
-     * Gives the item of a "<prefix> give <player> <item> [amount]" reward. Item names may be
+     * Gives the item of a "[consolecmd] give <player> <item> [amount]" reward. Item names may be
      * legacy or modern (XSeries maps them to this server's version). Whatever doesn't fit in
      * the inventory drops at the player's feet.
      */
