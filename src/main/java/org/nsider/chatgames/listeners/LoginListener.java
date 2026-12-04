@@ -14,7 +14,8 @@ import org.nsider.chatgames.other.UpdateChecker;
 import org.nsider.chatgames.utils.messages.MessageUtils;
 
 /**
- * Loads a player's data when they join (and tells admins about updates); saves and drops it when they leave.
+ * Loads a player's data when they join (with any Lite 1.2.1 points waiting for their name, and tells admins
+ * about updates); saves and drops it when they leave.
  */
 public class LoginListener implements Listener {
 
@@ -30,6 +31,8 @@ public class LoginListener implements Listener {
 
         // Loads (or creates) the player's data off the main thread
         ChatGamesPlayerManager.load(p);
+        // Points from a ChatGames Lite 1.2.1 import, kept under this name until its player joined
+        ChatGamesPlayerManager.givePendingPoints(plugin::getPendingPoints, p.getName(), p.getUniqueId());
 
         // chatgames.admin defaults to op, and lets servers show it to staff without op too
         if (plugin.isUpdateNeeded() && p.hasPermission(PermissionKey.ADMIN.getPermission())) {

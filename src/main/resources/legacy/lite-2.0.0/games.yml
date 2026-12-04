@@ -1,0 +1,199 @@
+#############################
+######    CHATGAMES    ######
+#############################
+#Settings every game accepts (a missing one uses the default shown):
+#  enable: true/false
+#  case-sensitive: false Players who are right except for capitalisation get the 'wrong_case' message.
+#  timeToGuess_seconds: 20
+#  hints:                A hint appears once while the round runs, using 'hint_message' in messages.yml.
+#    enable: false
+#    after-percent: 50   The hint shows once this much of the time has passed.
+#  countdown:            Time left, on the action bar. Works on every version (1.8 to 26.x).
+#    enable: false
+#    last-seconds: 10    Only during the last N seconds; 0 shows it for the whole round.
+#  titleMessage / subtitleMessage: leave both empty to send no title.
+#Lite has one winner per round. ChatGames Premium adds winners, weight, points and more hints per game.
+unscramble:
+  enable: true
+  hints:
+    enable: true
+    after-percent: 50
+  countdown:
+    enable: true
+    last-seconds: 10
+
+  case-sensitive: true
+  #The time users will have to guess, solve, write, etc in seconds.
+  timeToGuess_seconds: 20
+  #__Leave the following 2 empty to disable them__
+  titleMessage: '&b%selection%'
+  subtitleMessage: '&aUnscramble'
+
+unreverse:
+  enable: true
+  hints:
+    enable: true
+    after-percent: 50
+  countdown:
+    enable: true
+    last-seconds: 10
+
+  case-sensitive: true
+  #The time users will have to guess, solve, write, etc in seconds.
+  timeToGuess_seconds: 20
+  #Leave the following 2 empty to disable them
+  titleMessage: '&b%selection%'
+  subtitleMessage: '&aUnreverse'
+
+reaction:
+  enable: true
+  countdown:
+    enable: true
+    last-seconds: 10
+
+  case-sensitive: true
+  #The time users will have to guess, solve, write, etc in seconds.
+  timeToGuess_seconds: 20
+  #__Leave the following 2 empty to disable them__
+  titleMessage: '&b%selection%'
+  subtitleMessage: '&aWrite'
+
+fillout:
+  enable: true
+  hints:
+    enable: true
+    after-percent: 50
+  countdown:
+    enable: true
+    last-seconds: 10
+
+  #This represents the percentage of hidden letters in the fillout game. Values can range from 1 to 100. Low numbers means less letters hidden.
+  difficulty: 30
+  case-sensitive: true
+  #The time users will have to guess, solve, write, etc in seconds.
+  timeToGuess_seconds: 20
+  #__Leave the following 2 empty to disable them__
+  titleMessage: '&b%selection%'
+  subtitleMessage: '&aFill Out'
+
+random:
+  enable: true
+  countdown:
+    enable: true
+    last-seconds: 10
+
+  case-sensitive: true
+  #The time users will have to guess, solve, write, etc in seconds.
+  timeToGuess_seconds: 20
+  #The length of the string that will randomly generate for this game. Range format <lower>-<higher>. If you want only one length use the same number on both sides
+  lengthRange: 6-8
+  #Types available: ALPHA (letters), ALPHANUMERIC (letters and numbers), NUMERIC (numbers), SYMBOLIC (symbols),
+  #LOWERCASE_ALPHA (all lowercase letters), UPPERCASE_ALPHA (all uppercase letters), HEXADECIMAL (hexadecimal chars: 0123456789ABCDEF)
+  #CUSTOM (Uses whatever is at 'custom_characters')
+  character_type: ALPHANUMERIC
+  #Only if type is "CUSTOM" this line will be used
+  custom_characters: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+
+  #__Leave the following 2 empty to disable them__
+  titleMessage: '&b%selection%'
+  subtitleMessage: '&aWrite'
+
+math:
+  enable: true
+  hints:
+    enable: true
+    after-percent: 50
+  countdown:
+    enable: true
+    last-seconds: 10
+
+  #Don't change this
+  case-sensitive: false
+  #The time users will have to guess, solve, write, etc in seconds.
+  timeToGuess_seconds: 20
+  #Difficulty random number ranges:
+  #1 - (1-9)
+  #2 - (1-99)
+  #3 - (1-999)
+  #4 - (1-9999)
+  #5 - (1-99999)
+  difficulty: 2
+  #Operators to use, the four listed are the ones available, you can remove if you don't want to use all of them. Always leave at least 1
+  #Divisions always come out as whole numbers.
+  operators:
+    - '+'
+    - '-'
+    - 'x'
+    - '/'
+
+  #__Leave the following 2 empty to disable them__
+  titleMessage: '&b%selection%'
+  subtitleMessage: '&aSolve'
+
+variable:
+  enable: true
+  countdown:
+    enable: true
+    last-seconds: 10
+
+  #Don't change this
+  case-sensitive: false
+  #The time users will have to guess, solve, write, etc in seconds.
+  timeToGuess_seconds: 20
+
+  #__Leave the following 2 empty to disable them__
+  titleMessage: '&bSOLVE'
+  subtitleMessage: '&aFor &7`&b%symbol%&7`'
+
+  #The range of the random result number
+  result-min: 20
+  result-max: 100
+
+  toGet: '✗'
+  #Here are some other symbols you can use to add: ✪❃✿✠❂♫♪❦♡♤♢✦☾☽✹
+  data:
+    - '✯;10'
+    - '♛;15'
+    - '❅;20'
+    - '♫;25'
+
+trivia:
+  enable: true
+  hints:
+    enable: true
+    after-percent: 50
+  countdown:
+    enable: true
+    last-seconds: 10
+
+  case-sensitive: false
+  #The time users will have to guess, solve, write, etc in seconds.
+  timeToGuess_seconds: 20
+  #__Leave the following 2 empty to disable them__
+  titleMessage: '&bTRIVIA'
+  subtitleMessage: '&aCheck Chat!'
+
+clickable:
+  enable: true
+  countdown:
+    enable: true
+    last-seconds: 10
+
+  #The time users will have to guess, solve, write, etc in seconds.
+  timeToGuess_seconds: 20
+  #__Leave the following 2 empty to disable them__
+  titleMessage: '&eClick the Text'
+  subtitleMessage: '&fYou have &e%timeToGuess%s'
+
+hoverable:
+  enable: true
+  countdown:
+    enable: true
+    last-seconds: 10
+
+  case-sensitive: true
+  #The time users will have to guess, solve, write, etc in seconds.
+  timeToGuess_seconds: 20
+  #__Leave the following 2 empty to disable them__
+  titleMessage: '&eHover the Text'
+  subtitleMessage: '&fYou have &e%timeToGuess%s'

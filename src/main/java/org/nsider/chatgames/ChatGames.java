@@ -11,6 +11,8 @@ import org.nsider.chatgames.api.ChatGamesAPI;
 import org.nsider.chatgames.commands.ChatGamesCommand;
 import org.nsider.chatgames.config.ConfigLoadError;
 import org.nsider.chatgames.config.ConfigManager;
+import org.nsider.chatgames.config.LiteImport;
+import org.nsider.chatgames.config.LiteLegacyMigration;
 import org.nsider.chatgames.config.settings.ConfigPaths;
 import org.nsider.chatgames.config.settings.ConfigValue;
 import org.nsider.chatgames.database.DataHandler;
@@ -33,6 +35,7 @@ import org.nsider.chatgames.managers.LanguageManager;
 import org.nsider.chatgames.config.ConfigLanguage;
 import org.nsider.chatgames.managers.MilestoneManager;
 import org.nsider.chatgames.model.player.ChatGamesPlayerManager;
+import org.nsider.chatgames.model.player.PendingPoints;
 import org.nsider.chatgames.model.player.PlayerRepository;
 import org.nsider.chatgames.other.UpdateChecker;
 import org.nsider.chatgames.placeholders.ChatGamesExpansion;
@@ -49,9 +52,17 @@ import org.nsider.chatgames.utils.management.ChatGamesScheduler;
 import org.nsider.chatgames.utils.management.LogUtils;
 import org.nsider.chatgames.utils.messages.MessageUtils;
 import org.nsider.inventorymanager.extras.Nullable;
+import org.bukkit.OfflinePlayer;
 
+import java.io.File;
+import java.io.IOException;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.logging.Level;
 
 /**
  * The plugin: creates every manager on enable, in dependency order, and shuts them down on
@@ -97,6 +108,8 @@ public final class ChatGames extends JavaPlugin {
     private UpdateChecker updateChecker;
     // Set on the main thread, read by async chat threads
     @Setter private volatile boolean inGame = false;
+    // ChatGames Lite 1.2.1 points waiting for their players; loaded and read on the player-data thread
+    @Nullable private volatile PendingPoints pendingPoints;
 
     /**
      * Startup order matters: each step only uses what the steps before it set up.
@@ -105,6 +118,16 @@ public final class ChatGames extends JavaPlugin {
      */
     @Override
     public void onEnable() {
+        // 0. A first start next to ChatGames Lite: its settings and points become this folder
+        if (!importFromLite()) {
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        if (getServer().getPluginManager().getPlugin(LiteImport.LITE_FOLDER) != null) {
+            getLogger().warning("ChatGames Lite is installed too. Premium replaces it (its settings and points were imported"
+                    + " on Premium's first start): remove the Lite jar from the plugins folder.");
+        }
+
         // 1. Configs and messages. Everything else reads them; messages are coloured as they load.
         MessageUtils.initialize(this);
         ConfigManager.initialize(this);
@@ -123,6 +146,17 @@ public final class ChatGames extends JavaPlugin {
 
         // 4. Player cache, including anyone already online after a /reload
         ChatGamesPlayerManager.initialize(this, playerRepository);
+        // Points a Lite 1.2.1 import staged, before anyone's data loads so no cached copy overwrites them.
+        // If it fails, no games: points won now would be overwritten when the rest are moved on a later start
+        if (!ChatGamesPlayerManager.applyMigratedPoints(new File(getDataFolder(), LiteLegacyMigration.MIGRATED_POINTS))) {
+            getLogger().severe("Disabling ChatGames: the imported Lite 1.2.1 points could not be moved into the database. Fix the error above and restart.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        File pendingFile = new File(getDataFolder(), LiteLegacyMigration.PENDING_POINTS);
+        ChatGamesPlayerManager.runAfterSaves(() -> {
+            if (pendingFile.isFile()) pendingPoints = PendingPoints.load(pendingFile);
+        });
         MilestoneManager.loadMilestones();
         ChatGamesPlayerManager.loadOnlinePlayers();
         this.leaderboardCache = new LeaderboardCache(this, playerRepository);
@@ -260,6 +294,42 @@ public final class ChatGames extends JavaPlugin {
         startGameRotation();
         leaderboardCache.start();
         return errors;
+    }
+
+    /** @return the Lite 1.2.1 points waiting for players to join, or null if there are none (read on the player-data thread) */
+    @Nullable
+    public PendingPoints getPendingPoints() {
+        return pendingPoints;
+    }
+
+    /**
+     * Builds this plugin's folder from a ChatGames Lite folder on the first start, before any file loads.
+     *
+     * @return false if the import failed; Premium then stays off without creating its folder, so the
+     *         next start tries again (the Lite folder is never changed)
+     */
+    private boolean importFromLite() {
+        File lite = new File(getDataFolder().getParentFile(), LiteImport.LITE_FOLDER);
+        if (!LiteImport.isNeeded(getDataFolder(), lite)) return true;
+        getLogger().info("First start with a ChatGames Lite folder next to it: importing its settings and points.");
+        Function<String, UUID> knownPlayer = name -> null;
+        if (LiteLegacyMigration.isNeeded(lite)) {
+            Map<UUID, String> names = new HashMap<>();
+            for (OfflinePlayer player : getServer().getOfflinePlayers()) names.put(player.getUniqueId(), player.getName());
+            knownPlayer = LiteLegacyMigration.knownPlayers(names);
+        }
+        try {
+            LiteImport.Result result = LiteImport.run(getDataFolder(), lite, this::getResource, knownPlayer);
+            for (String problem : result.problems) getLogger().warning("Lite import: " + problem);
+            for (String value : result.notCarried) getLogger().warning("Lite import, not carried: " + value);
+            getLogger().info(result.summary(lite));
+            return true;
+        } catch (IOException | RuntimeException e) {
+            getLogger().log(Level.SEVERE, "Could not import ChatGames Lite from " + lite.getPath() + "; nothing in it was changed."
+                    + " ChatGames-Premium stays off so the import runs again on the next start. To start without importing,"
+                    + " move the " + lite.getName() + " folder out of the plugins folder.", e);
+            return false;
+        }
     }
 
     private void startGameRotation() {

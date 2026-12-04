@@ -1,0 +1,46 @@
+#############################
+######    SETTINGS    #######
+#############################
+check-update: true
+
+#Storage type. Lite stores points in SQLite only; any other value is ignored (with a warning in the console).
+Storage: 'SQLite'
+
+#The name of the table that will contain all ChatGames data
+table_name: 'chatgames'
+
+SQLite:
+  Filename: 'chatgames-data'
+
+disabled-worlds:
+  - 'example_world'
+
+prefix: '&c&lC&d&lH&b&lA&a&lT &6&lG&e&lA&a&lM&c&lE&b&lS'
+
+#Only players with 'chatgames.start.*' will be able to start even when this is false
+allow_starting_from_disabled: true
+
+#The minimum amount of players that have to be online in order for the chat event to start
+min_players_online: 1
+
+#The time it will take for a random game to be picked again.
+#The value -1 will disable the task COMPLETELY.
+time_minutes: 25
+
+#Turning this off will mean that chatgames.play permission will not be necessary to show the games
+use-permission-toplay: false
+
+#Sound to send to players when a chat event starts!
+GameSounds:
+  volume: 0.5
+  pitch: 1.0
+  #LEAVE ANY OF THESE EMPTY TO DISABLE THEM
+  #Sounds from a resource pack work too: write them with their namespace, e.g. 'myserver:custom.ding'
+  win: 'minecraft:entity.experience_orb.pickup'
+  game-start: 'minecraft:entity.player.levelup'
+  time-expired: 'minecraft:entity.villager.no'
+  wrong-case: 'minecraft:block.note_block.bass'
+
+#ChatGames Premium adds more games, races, challenges and MySQL storage. Your settings, rewards,
+#words and points carry over to it on its first start.
+#https://www.spigotmc.org/resources/107781/

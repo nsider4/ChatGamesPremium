@@ -5,6 +5,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -14,6 +17,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -30,7 +34,9 @@ class ChatGamesPlayerManagerTest {
         repository = new PlayerRepository(() -> DriverManager.getConnection(url),
                 "chatgames", "chatgames_fastest_times", "chatgames_stats");
         repository.createTables();
-        ChatGamesPlayerManager.initialize(Logger.getLogger("test"), repository);
+        Logger quiet = Logger.getLogger("ChatGamesPlayerManagerTest");
+        quiet.setUseParentHandlers(false); // keeps the build output clean
+        ChatGamesPlayerManager.initialize(quiet, repository);
     }
 
     @AfterEach
@@ -83,5 +89,59 @@ class ChatGamesPlayerManagerTest {
 
         assertEquals(3, repository.load(uuid).getPoints());
         assertNull(ChatGamesPlayerManager.get(uuid), "an offline player isn't cached");
+    }
+
+    @Test
+    void stagedPointsFromAnImportAreWrittenBeforeAnyoneLoads() throws Exception {
+        UUID steve = UUID.randomUUID();
+        File staged = folder.resolve("migrated-points.yml").toFile();
+        Files.write(staged.toPath(), (steve + ":\n  name: Steve\n  points: 5\n  toggled: false\n").getBytes(StandardCharsets.UTF_8));
+
+        assertTrue(ChatGamesPlayerManager.applyMigratedPoints(staged));
+
+        assertEquals(5, repository.load(steve).getPoints());
+        assertFalse(repository.load(steve).isToggled());
+        assertFalse(staged.exists());
+        assertTrue(ChatGamesPlayerManager.applyMigratedPoints(staged), "nothing staged is fine");
+    }
+
+    @Test
+    void pendingPointsGoToThePlayerWhoJoinsWithThatName() throws Exception {
+        UUID ghost = UUID.randomUUID();
+        File file = folder.resolve("pending-points.yml").toFile();
+        Files.write(file.toPath(), "Ghost: 3\n".getBytes(StandardCharsets.UTF_8));
+        PendingPoints pending = PendingPoints.load(file);
+
+        ChatGamesPlayerManager.load(ghost, id -> {});
+        ChatGamesPlayerManager.givePendingPoints(() -> pending, "ghost", ghost);
+        drain();
+        drain(); // the points are handed out in a task of their own
+
+        assertEquals(3, ChatGamesPlayerManager.get(ghost).getPoints());
+        assertEquals(3, repository.load(ghost).getPoints(), "saved straight away");
+        assertFalse(file.exists(), "given once");
+    }
+
+    @Test
+    void pendingPointsSurviveAQuitRightAfterTheJoin() throws Exception {
+        UUID ghost = UUID.randomUUID();
+        File file = folder.resolve("pending-points.yml").toFile();
+        Files.write(file.toPath(), "Ghost: 3\n".getBytes(StandardCharsets.UTF_8));
+        PendingPoints pending = PendingPoints.load(file);
+        ChatGamesPlayerManager.load(ghost, id -> {});
+        drain();
+        ChatGamesPlayerManager.get(ghost).addPoints(2);
+
+        // They leave after their load but before the pending points are handed out
+        CountDownLatch release = holdTheDataThread();
+        ChatGamesPlayerManager.givePendingPoints(() -> {
+            ChatGamesPlayerManager.unload(ghost);
+            return pending;
+        }, "Ghost", ghost);
+        release.countDown();
+        drain();
+        drain(); // the points are handed out in a task of their own
+
+        assertEquals(5, repository.load(ghost).getPoints(), "the quit's save doesn't overwrite them");
     }
 }

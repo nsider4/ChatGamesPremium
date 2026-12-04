@@ -60,6 +60,29 @@ Drop the new jar in place of the old one and restart. On the first start:
 - An edited `rewards.yml` is kept as it is; the new games get default rewards.
 - Every 1.9.9 placeholder still works.
 
+## Upgrading from Lite
+
+Coming from ChatGames Lite (free)? Put the Premium jar in `plugins/`, remove the Lite jar, and
+restart. On its first start, when there is a `plugins/ChatGames` folder and no
+`plugins/ChatGames-Premium` folder yet, Premium sets itself up from Lite:
+
+- **Settings carry over.** Every value you changed in Lite's `config.yml`, `games.yml` and
+  `messages.yml` goes to the same place in Premium's files. Changed word lists, trivia questions
+  and rewards replace Premium's for those games. Everything else gets Premium's default, so the
+  Premium-only games, races and features start switched on; turn off what you don't want in
+  `games.yml` and `races.yml`.
+- **Points carry over.** Lite's `chatgames-data.db` is copied, so players keep their points,
+  toggles and sound settings.
+- **Lite 1.2.1 works too.** Its old files are upgraded first, the same way Lite 2.0.0 does it. Points
+  move to players this server knows by name; a name that never joined gets its points the first
+  time that player joins.
+- **The Lite folder is left exactly as it was.** You can delete it once you're happy with Premium.
+- The console logs a summary, and lists any value Premium has no place for.
+
+If Premium's folder already exists, nothing is imported. To import again, stop the server,
+delete `plugins/ChatGames-Premium` and start it. If both jars are installed, Lite 2.0.0 turns itself off
+and Premium logs a reminder to remove the Lite jar.
+
 ## First things to set
 
 | Setting | File | Why |

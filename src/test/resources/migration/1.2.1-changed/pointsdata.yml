@@ -1,0 +1,6 @@
+Points:
+  Steve:
+    amount: 5
+    toggled: false
+  Ghost:
+    amount: 3
