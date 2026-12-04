@@ -132,9 +132,26 @@ public class GameUtils {
             // Fills part-used stacks as well as empty slots; only what is left over is dropped
             Map<Integer, ItemStack> leftover = player.getInventory().addItem(item);
             if (leftover.isEmpty()) return;
-            for (ItemStack rest : leftover.values()) player.getWorld().dropItemNaturally(player.getLocation(), rest);
+            for (ItemStack rest : leftover.values()) {
+                // One dropped item can't hold more than a stack: 1.21+ and Folia fail to save it
+                for (int part : splitAmounts(rest.getAmount(), rest.getMaxStackSize())) {
+                    ItemStack piece = rest.clone();
+                    piece.setAmount(part);
+                    player.getWorld().dropItemNaturally(player.getLocation(), piece);
+                }
+            }
             String full = ConfigManager.getMessagesConfig().getString("inventory_full");
             if (full != null) MessageUtils.sendMessage(player, full);
         });
+    }
+
+    /**
+     * Splits an amount into stacks of at most maxStack.
+     */
+    static List<Integer> splitAmounts(int total, int maxStack) {
+        int size = Math.max(1, maxStack);
+        List<Integer> parts = new ArrayList<>();
+        for (int left = total; left > 0; left -= size) parts.add(Math.min(left, size));
+        return parts;
     }
 }
