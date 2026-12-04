@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -236,6 +237,49 @@ class LiteImportTest {
         assertTrue(new File(premium, "points.db").isFile());
         assertEquals("points", yaml("config.yml").getString("SQLite.Filename"), "Premium adds .db itself");
         assertEquals("cg_points", yaml("config.yml").getString("table_name"));
+    }
+
+    @Test
+    void aDatabaseInASubfolderStaysAtTheSamePlace() throws Exception {
+        edit("config.yml", "SQLite.Filename", "data/points");
+        assertTrue(new File(lite, "data").mkdirs());
+        Files.move(new File(lite, "chatgames-data.db").toPath(), new File(lite, "data/points.db").toPath());
+
+        LiteImport.Result result = LiteImport.run(premium, lite, RESOURCES);
+
+        assertTrue(result.dataCopied);
+        assertEquals("data/points", yaml("config.yml").getString("SQLite.Filename"));
+        // Where Premium opens it: the data folder, then Filename + ".db"
+        String url = "jdbc:sqlite:" + new File(premium, yaml("config.yml").getString("SQLite.Filename") + ".db");
+        PlayerRepository repository = new PlayerRepository(() -> DriverManager.getConnection(url),
+                "chatgames", "chatgames_fastest_times", "chatgames_stats");
+        repository.createTables();
+        assertEquals(5, repository.load(PLAYER).getPoints());
+    }
+
+    @Test
+    void aDatabaseOutsideTheLiteFolderIsCopiedIn() throws Exception {
+        edit("config.yml", "SQLite.Filename", "../shared/points");
+        File shared = new File(plugins, "shared");
+        assertTrue(shared.mkdirs());
+        Files.move(new File(lite, "chatgames-data.db").toPath(), new File(shared, "points.db").toPath());
+
+        LiteImport.Result result = LiteImport.run(premium, lite, RESOURCES);
+
+        assertTrue(result.dataCopied);
+        assertEquals("points", yaml("config.yml").getString("SQLite.Filename"), "kept inside Premium's folder");
+        assertTrue(new File(premium, "points.db").isFile());
+    }
+
+    @Test
+    void aFailedImportLeavesNothingBehind() {
+        Function<String, InputStream> missingRewards = name -> name.equals("rewards.yml") ? null : RESOURCES.apply(name);
+
+        assertThrows(IOException.class, () -> LiteImport.run(premium, lite, missingRewards));
+
+        assertFalse(new File(plugins, "ChatGames-Premium" + LiteImport.STAGING_SUFFIX).exists());
+        assertFalse(premium.exists());
+        assertTrue(LiteImport.isNeeded(premium, lite), "the next start tries again");
     }
 
     @Test

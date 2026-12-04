@@ -26,19 +26,23 @@ import java.util.logging.Logger;
  */
 public final class PendingPoints {
 
-    private static final Logger LOGGER = Logger.getLogger("ChatGames");
-
     private final File file;
     private final Map<String, Integer> points;
+    private final Logger logger;
 
-    private PendingPoints(File file, Map<String, Integer> points) {
+    private PendingPoints(File file, Map<String, Integer> points, Logger logger) {
         this.file = file;
         this.points = points;
+        this.logger = logger;
     }
 
-    /** Reads the file; a missing file has nothing pending, a broken one is left alone and logged. */
+    /**
+     * Reads the file; a missing file has nothing pending, a broken one is left alone and logged.
+     *
+     * @param logger the plugin's logger, for a file that can't be read or updated
+     */
     @Nonnull
-    public static PendingPoints load(@Nonnull File file) {
+    public static PendingPoints load(@Nonnull File file, @Nonnull Logger logger) {
         Map<String, Integer> points = new LinkedHashMap<>();
         if (file.isFile()) {
             YamlConfiguration yaml = new YamlConfiguration();
@@ -48,11 +52,11 @@ public final class PendingPoints {
                     if (yaml.getInt(name) > 0) points.put(name, yaml.getInt(name));
                 }
             } catch (IOException | InvalidConfigurationException e) {
-                LOGGER.log(Level.SEVERE, file.getName() + " could not be read; its points stay there until it is fixed.", e);
-                return new PendingPoints(null, points);
+                logger.log(Level.SEVERE, file.getName() + " could not be read; its points stay there until it is fixed.", e);
+                return new PendingPoints(null, points, logger);
             }
         }
-        return new PendingPoints(file, points);
+        return new PendingPoints(file, points, logger);
     }
 
     public synchronized boolean isEmpty() {
@@ -83,7 +87,7 @@ public final class PendingPoints {
             // Saved before the points are handed out: a crash may lose them, but they are never given twice
             save(remaining);
         } catch (IOException e) {
-            LOGGER.log(Level.SEVERE, "Could not update " + file.getName() + "; the 1.2.1 points of " + name + " (" + uuid + ") stay pending.", e);
+            logger.log(Level.SEVERE, "Could not update " + file.getName() + "; the 1.2.1 points of " + name + " (" + uuid + ") stay pending.", e);
             return null;
         }
         points.clear();

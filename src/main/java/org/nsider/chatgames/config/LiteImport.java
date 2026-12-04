@@ -122,49 +122,64 @@ public final class LiteImport {
         deleteRecursively(staging.toPath()); // left by an import that was cut short
         if (!staging.mkdirs()) throw new IOException("Could not create " + staging);
 
-        File source = liteFolder;
-        if (LiteLegacyMigration.isNeeded(liteFolder)) {
-            source = new File(staging, LEGACY_COPY);
-            copyRecursively(liteFolder.toPath(), source.toPath());
-            LiteLegacyMigration.Result legacy = LiteLegacyMigration.run(source, liteResources(resources), knownPlayer);
-            result.ranLegacyMigration = true;
-            result.playersMoved = legacy.playersMoved;
-            result.playersPending = legacy.playersPending;
-            // The copy goes away: point at the untouched originals instead
-            for (String problem : legacy.problems) {
-                result.problems.add("1.2.1 upgrade: " + problem.replace(legacy.backup.getPath(), liteFolder.getPath()));
-            }
-        }
-
-        YamlConfiguration liteConfig = readConfig(source);
-        String database = databaseName(liteConfig);
-        LiteSettings settings = new LiteSettings(resources);
-        settings.write(source, staging, database, tableName(liteConfig));
-        result.valuesCarried.putAll(settings.carried);
-        result.notCarried.addAll(settings.notCarried);
-        result.problems.addAll(settings.problems);
-
-        File liteDatabase = new File(source, database + ".db");
-        if (liteDatabase.isFile()) {
-            Files.copy(liteDatabase.toPath(), new File(staging, liteDatabase.getName()).toPath(), StandardCopyOption.COPY_ATTRIBUTES);
-            for (String suffix : DATABASE_SIDE_FILES) {
-                File side = new File(source, liteDatabase.getName() + suffix);
-                if (side.isFile()) Files.copy(side.toPath(), new File(staging, side.getName()).toPath(), StandardCopyOption.COPY_ATTRIBUTES);
-            }
-            result.dataCopied = true;
-        }
-        for (String staged : new String[]{LiteLegacyMigration.MIGRATED_POINTS, LiteLegacyMigration.PENDING_POINTS}) {
-            File file = new File(source, staged);
-            if (file.isFile()) Files.copy(file.toPath(), new File(staging, staged).toPath());
-        }
-
-        deleteRecursively(new File(staging, LEGACY_COPY).toPath());
-        // Only an empty folder can be here (isNeeded); the rename needs it gone
-        if (premiumFolder.isDirectory()) Files.delete(premiumFolder.toPath());
         try {
-            Files.move(staging.toPath(), premiumFolder.toPath(), StandardCopyOption.ATOMIC_MOVE);
-        } catch (AtomicMoveNotSupportedException e) {
-            Files.move(staging.toPath(), premiumFolder.toPath());
+            File source = liteFolder;
+            if (LiteLegacyMigration.isNeeded(liteFolder)) {
+                source = new File(staging, LEGACY_COPY);
+                copyRecursively(liteFolder.toPath(), source.toPath());
+                LiteLegacyMigration.Result legacy = LiteLegacyMigration.run(source, liteResources(resources), knownPlayer);
+                result.ranLegacyMigration = true;
+                result.playersMoved = legacy.playersMoved;
+                result.playersPending = legacy.playersPending;
+                // The copy goes away: point at the untouched originals instead
+                for (String problem : legacy.problems) {
+                    result.problems.add("1.2.1 upgrade: " + problem.replace(legacy.backup.getPath(), liteFolder.getPath()));
+                }
+            }
+
+            YamlConfiguration liteConfig = readConfig(source);
+            String database = databaseName(liteConfig);
+            String premiumDatabase = insideFolder(database);
+            LiteSettings settings = new LiteSettings(resources);
+            settings.write(source, staging, premiumDatabase, tableName(liteConfig));
+            result.valuesCarried.putAll(settings.carried);
+            result.notCarried.addAll(settings.notCarried);
+            result.problems.addAll(settings.problems);
+
+            // Where Lite opened it, to where Premium will: its folder, then SQLite.Filename + ".db"
+            File liteDatabase = new File(source, database + ".db");
+            if (liteDatabase.isFile()) {
+                File copy = new File(staging, premiumDatabase + ".db");
+                File folder = copy.getParentFile();
+                if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("Could not create " + folder);
+                Files.copy(liteDatabase.toPath(), copy.toPath(), StandardCopyOption.COPY_ATTRIBUTES);
+                for (String suffix : DATABASE_SIDE_FILES) {
+                    File side = new File(liteDatabase.getPath() + suffix);
+                    if (side.isFile()) Files.copy(side.toPath(), new File(copy.getPath() + suffix).toPath(), StandardCopyOption.COPY_ATTRIBUTES);
+                }
+                result.dataCopied = true;
+            }
+            for (String staged : new String[]{LiteLegacyMigration.MIGRATED_POINTS, LiteLegacyMigration.PENDING_POINTS}) {
+                File file = new File(source, staged);
+                if (file.isFile()) Files.copy(file.toPath(), new File(staging, staged).toPath());
+            }
+
+            deleteRecursively(new File(staging, LEGACY_COPY).toPath());
+            // Only an empty folder can be here (isNeeded); the rename needs it gone
+            if (premiumFolder.isDirectory()) Files.delete(premiumFolder.toPath());
+            try {
+                Files.move(staging.toPath(), premiumFolder.toPath(), StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(staging.toPath(), premiumFolder.toPath());
+            }
+        } catch (IOException | RuntimeException e) {
+            // Nothing half-built stays behind; the next start imports again
+            try {
+                deleteRecursively(staging.toPath());
+            } catch (IOException cleanup) {
+                e.addSuppressed(cleanup);
+            }
+            throw e;
         }
         return result;
     }
@@ -189,6 +204,17 @@ public final class LiteImport {
         String name = liteConfig.getString("SQLite.Filename");
         if (name == null || name.trim().isEmpty()) return DEFAULT_DATABASE;
         return name.endsWith(".db") ? name.substring(0, name.length() - 3) : name;
+    }
+
+    /**
+     * The database name for Premium: Lite's, unless it points outside Lite's folder ("../"), in which
+     * case the copy goes straight into Premium's folder under its own name.
+     */
+    static String insideFolder(String database) {
+        for (String part : database.split("[/\\\\]")) {
+            if (part.equals("..")) return new File(database).getName();
+        }
+        return database;
     }
 
     /** Lite's table: its table_name, or "chatgames" if that wasn't a valid name (as Lite does). */

@@ -26,6 +26,8 @@ class ChatGamesPlayerManagerTest {
     @TempDir
     Path folder;
 
+    private static final Logger LOG = Logger.getLogger("ChatGamesPlayerManagerTest");
+
     private PlayerRepository repository;
 
     @BeforeEach
@@ -110,7 +112,7 @@ class ChatGamesPlayerManagerTest {
         UUID ghost = UUID.randomUUID();
         File file = folder.resolve("pending-points.yml").toFile();
         Files.write(file.toPath(), "Ghost: 3\n".getBytes(StandardCharsets.UTF_8));
-        PendingPoints pending = PendingPoints.load(file);
+        PendingPoints pending = PendingPoints.load(file, LOG);
 
         ChatGamesPlayerManager.load(ghost, id -> {});
         ChatGamesPlayerManager.givePendingPoints(() -> pending, "ghost", ghost);
@@ -127,7 +129,7 @@ class ChatGamesPlayerManagerTest {
         UUID ghost = UUID.randomUUID();
         File file = folder.resolve("pending-points.yml").toFile();
         Files.write(file.toPath(), "Ghost: 3\n".getBytes(StandardCharsets.UTF_8));
-        PendingPoints pending = PendingPoints.load(file);
+        PendingPoints pending = PendingPoints.load(file, LOG);
         ChatGamesPlayerManager.load(ghost, id -> {});
         drain();
         ChatGamesPlayerManager.get(ghost).addPoints(2);

@@ -155,7 +155,7 @@ public final class ChatGames extends JavaPlugin {
         }
         File pendingFile = new File(getDataFolder(), LiteLegacyMigration.PENDING_POINTS);
         ChatGamesPlayerManager.runAfterSaves(() -> {
-            if (pendingFile.isFile()) pendingPoints = PendingPoints.load(pendingFile);
+            if (pendingFile.isFile()) pendingPoints = PendingPoints.load(pendingFile, getLogger());
         });
         MilestoneManager.loadMilestones();
         ChatGamesPlayerManager.loadOnlinePlayers();
