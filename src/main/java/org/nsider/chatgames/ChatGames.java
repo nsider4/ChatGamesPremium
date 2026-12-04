@@ -125,7 +125,8 @@ public final class ChatGames extends JavaPlugin {
         }
         if (getServer().getPluginManager().getPlugin(LiteImport.LITE_FOLDER) != null) {
             getLogger().warning("ChatGames Lite is installed too. Premium replaces it (its settings and points were imported"
-                    + " on Premium's first start): remove the Lite jar from the plugins folder.");
+                    + " on Premium's first start): remove the Lite jar from the plugins folder. Lite 2.0.0 turns itself off,"
+                    + " but a Lite 1.2.1 jar keeps running its own games and points next to Premium's until it is removed.");
         }
 
         // 1. Configs and messages. Everything else reads them; messages are coloured as they load.
