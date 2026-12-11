@@ -110,7 +110,7 @@ public class StreaksCommand extends SubCommand {
         if (!sender.hasPermission(PermissionKey.STREAKS_SET.getPermission())) return Collections.emptyList();
         if (args.length == 1) return MessageUtils.filterSuggestions(Collections.singletonList("set"), args[0]);
         if (!args[0].equalsIgnoreCase("set")) return Collections.emptyList();
-        if (args.length == 2) return CommandSupport.onlinePlayerNames(args[1]);
+        if (args.length == 2) return CommandSupport.onlinePlayerNames(sender, args[1]);
         if (args.length == 3) {
             List<String> types = new ArrayList<>();
             for (StreakType type : StreakType.values()) types.add(type.getKey());

@@ -24,6 +24,8 @@ public final class ChatGamesPlayer {
     private int points;
     private boolean toggled = true;
     private boolean soundEnabled = true;
+    // Points or a toggle changed since the last save; a new object has never been saved
+    private boolean mainDirty = true;
 
     private final Map<String, Long> stats = new HashMap<>();
     private final Set<String> dirtyStats = new HashSet<>();
@@ -51,12 +53,16 @@ public final class ChatGamesPlayer {
      * @return the new total; never below zero
      */
     public synchronized int addPoints(int amount) {
-        points = Math.max(0, points + amount);
+        int after = Math.max(0, points + amount);
+        if (after != points) mainDirty = true;
+        points = after;
         return points;
     }
 
     public synchronized void setPoints(int points) {
-        this.points = Math.max(0, points);
+        int value = Math.max(0, points);
+        if (value != this.points) mainDirty = true;
+        this.points = value;
     }
 
     /* ------------------------------------------ toggles ----------------------------------------- */
@@ -66,6 +72,7 @@ public final class ChatGamesPlayer {
     }
 
     public synchronized void setToggled(boolean toggled) {
+        if (toggled != this.toggled) mainDirty = true;
         this.toggled = toggled;
     }
 
@@ -74,6 +81,7 @@ public final class ChatGamesPlayer {
     }
 
     public synchronized void setSoundEnabled(boolean soundEnabled) {
+        if (soundEnabled != this.soundEnabled) mainDirty = true;
         this.soundEnabled = soundEnabled;
     }
 
@@ -184,16 +192,19 @@ public final class ChatGamesPlayer {
         for (String name : dirtyStats) changedStats.put(name, stats.get(name));
         Map<GameType, Double> changedTimes = new HashMap<>();
         for (GameType game : dirtyFastest) changedTimes.put(game, fastest.get(game));
+        boolean changed = mainDirty || !changedStats.isEmpty() || !changedTimes.isEmpty();
         dirtyStats.clear();
         dirtyFastest.clear();
+        mainDirty = false;
 
-        return new Snapshot(uuid, points, toggled, soundEnabled, changedStats, changedTimes);
+        return new Snapshot(uuid, points, toggled, soundEnabled, changedStats, changedTimes, changed);
     }
 
     /**
      * Marks a failed save's values as changed again so the next save retries them.
      */
     synchronized void restoreDirty(Snapshot failed) {
+        if (failed.changed) mainDirty = true;
         dirtyStats.addAll(failed.stats.keySet());
         dirtyFastest.addAll(failed.fastest.keySet());
     }
@@ -209,15 +220,18 @@ public final class ChatGamesPlayer {
         final boolean soundEnabled;
         final Map<String, Long> stats;
         final Map<GameType, Double> fastest;
+        /** False if nothing changed since the last save, so there is nothing to write. */
+        final boolean changed;
 
         Snapshot(UUID uuid, int points, boolean toggled, boolean soundEnabled,
-                 Map<String, Long> stats, Map<GameType, Double> fastest) {
+                 Map<String, Long> stats, Map<GameType, Double> fastest, boolean changed) {
             this.uuid = uuid;
             this.points = points;
             this.toggled = toggled;
             this.soundEnabled = soundEnabled;
             this.stats = stats;
             this.fastest = fastest;
+            this.changed = changed;
         }
     }
 }

@@ -103,10 +103,16 @@ public final class CommandSupport {
         return player.getName() != null ? player.getName() : typed;
     }
 
+    /**
+     * @return the names of online players the sender can see, so vanished staff aren't suggested
+     */
     @Nonnull
-    public static List<String> onlinePlayerNames(@Nonnull String typed) {
+    public static List<String> onlinePlayerNames(@Nonnull CommandSender sender, @Nonnull String typed) {
+        Player viewer = sender instanceof Player ? (Player) sender : null;
         List<String> names = new ArrayList<>();
-        for (Player player : Bukkit.getOnlinePlayers()) names.add(player.getName());
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (viewer == null || viewer.canSee(player)) names.add(player.getName());
+        }
         return MessageUtils.filterSuggestions(names, typed);
     }
 

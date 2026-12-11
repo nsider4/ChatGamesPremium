@@ -1,3 +1,11 @@
+# ChatGames-Premium 2.0.8
+
+A small update that makes the plugin lighter on busy servers. Nothing to change in your config files.
+
+- **Fewer database writes:** the autosave, every `/chatgames top` and `/chatgames fastest`, and each leaderboard refresh for placeholders used to save every online player, even players who hadn't played since the last save. Only players whose points, toggles, stats or times changed are written now, so a server with many players online and a few playing does a fraction of the database work. Nothing is saved less often: every change is still written the same way.
+- **Lighter chat:** when no chat game or global game is running, chat messages are no longer cleaned up and checked for answers. Most of the chat on a server is skipped straight away.
+- **Vanished players stay hidden:** tab completion of player names (`points`, `profile`, `toggle`, `remove`, the points commands, `challenges reset` and `streaks`) no longer suggests players you can't see, so it doesn't give away vanished staff. The console still gets every name.
+
 # ChatGames-Premium 2.0.7
 
 A small update for servers moving up from ChatGames Lite, with four fixes. Nothing to change in your config files.

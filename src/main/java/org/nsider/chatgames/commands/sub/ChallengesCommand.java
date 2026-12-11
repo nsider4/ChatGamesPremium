@@ -124,7 +124,7 @@ public class ChallengesCommand extends SubCommand {
     public List<String> tabComplete(@Nonnull CommandSender sender, @Nonnull String[] args) {
         if (!sender.hasPermission(PermissionKey.CHALLENGES_RESET.getPermission())) return Collections.emptyList();
         if (args.length == 1) return MessageUtils.filterSuggestions(Collections.singletonList("reset"), args[0]);
-        if (args.length == 2 && args[0].equalsIgnoreCase("reset")) return CommandSupport.onlinePlayerNames(args[1]);
+        if (args.length == 2 && args[0].equalsIgnoreCase("reset")) return CommandSupport.onlinePlayerNames(sender, args[1]);
         return Collections.emptyList();
     }
 }

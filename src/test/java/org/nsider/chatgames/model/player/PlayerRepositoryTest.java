@@ -116,6 +116,38 @@ class PlayerRepositoryTest {
     }
 
     @Test
+    void playersWithNoChangesHaveNothingToSave() throws SQLException {
+        ChatGamesPlayer player = repository.load(UUID.randomUUID());
+        assertFalse(player.snapshot().changed, "loading isn't a change");
+
+        player.setPoints(0);
+        player.setToggled(true);
+        player.addPoints(0);
+        assertFalse(player.snapshot().changed, "setting the same values isn't a change");
+
+        player.addPoints(5);
+        assertTrue(player.snapshot().changed);
+        assertFalse(player.snapshot().changed, "already taken by the last snapshot");
+
+        player.setSoundEnabled(false);
+        assertTrue(player.snapshot().changed);
+        player.incrementStat(Stat.WINS, 1);
+        assertTrue(player.snapshot().changed);
+        player.recordTime(GameType.MATH, 2.0);
+        assertTrue(player.snapshot().changed);
+    }
+
+    @Test
+    void aFailedPointsSaveIsRetried() {
+        ChatGamesPlayer player = new ChatGamesPlayer(UUID.randomUUID());
+        player.snapshot();
+        player.addPoints(3);
+        ChatGamesPlayer.Snapshot failed = player.snapshot();
+        player.restoreDirty(failed);
+        assertTrue(player.snapshot().changed);
+    }
+
+    @Test
     void aFailedSaveIsRetriedByTheNextOne() {
         ChatGamesPlayer player = new ChatGamesPlayer(UUID.randomUUID());
         player.incrementStat(Stat.GLOBAL_PLAYED, 1);

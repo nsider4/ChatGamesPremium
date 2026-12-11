@@ -27,8 +27,10 @@ public class ChatListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onChat(AsyncPlayerChatEvent event) {
-        String message = AnswerChecker.plain(event.getMessage());
         GlobalGameManager globals = plugin.getGlobalGameManager();
+        // Most chat arrives with nothing to answer: skip the clean-up below
+        if (!globals.isRunning() && plugin.getGameManager().getGame() == null) return;
+        String message = AnswerChecker.plain(event.getMessage());
         if (globals.isRunning()) {
             // A visible answer could be copied by everyone, and counted numbers are shown again formatted
             if (globals.onChat(event.getPlayer(), message)) event.setCancelled(true);

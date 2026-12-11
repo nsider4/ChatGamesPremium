@@ -133,10 +133,12 @@ public final class ChatGamesPlayerManager {
     }
 
     /**
-     * Queues a save of whatever changed.
+     * Queues a save of whatever changed. A player with no changes since their last save is skipped,
+     * so the autosave and each leaderboard read only write the players who played.
      */
     public static void save(@Nonnull ChatGamesPlayer data) {
         ChatGamesPlayer.Snapshot snapshot = data.snapshot();
+        if (!snapshot.changed) return;
         io.execute(() -> write(data, snapshot));
     }
 

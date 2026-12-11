@@ -42,6 +42,6 @@ public class ProfileCommand extends SubCommand {
     @Override
     public List<String> tabComplete(@Nonnull CommandSender sender, @Nonnull String[] args) {
         return args.length == 1 && sender.hasPermission(PermissionKey.PROFILE_OTHERS.getPermission())
-                ? CommandSupport.onlinePlayerNames(args[0]) : Collections.<String>emptyList();
+                ? CommandSupport.onlinePlayerNames(sender, args[0]) : Collections.<String>emptyList();
     }
 }
