@@ -3,3 +3,5 @@ target/
 *.iml
 __pycache__/
 *.pyc
+.mctest/runs/
+.mctest/state.json
