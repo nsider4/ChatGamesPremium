@@ -146,9 +146,14 @@ test(exclusive: true, "shear: a player shears 3 sheep") {
     bot.equip("shears")
     def sheep = [[1, 1], [-1, 1], [1, -1]].collect { d -> kit.spawn(kit.arena().at(d[0] + 0.5, 0, d[1] + 0.5), "sheep") }
     race("shear SHEEP 3", bot, "Shearer", 200) {
-        sheep.each { s ->
-            bot.interact(s)
-            kit.waitTicks(10)
+        // again for any still woolly: a just spawned sheep can wander off or not be tracked by the bot yet
+        for (int round = 0; round < 8; round++) {
+            def woolly = sheep.findAll { s -> !kit.onEntity(s) { s.isSheared() } }
+            if (woolly.isEmpty()) break
+            woolly.each { s ->
+                bot.interact(s)
+                kit.waitTicks(10)
+            }
         }
     }
 }

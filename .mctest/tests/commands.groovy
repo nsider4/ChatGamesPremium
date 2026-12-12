@@ -8,3 +8,15 @@ test("main command shows the help") {
 test("reload works") {
     assert kit.command("chatgames reload").handled
 }
+
+// Port of boot-test.py's example: a player online during the reload leaves and comes back, and their data loads again
+test(exclusive: true, "a player online during reload can rejoin") {
+    def bot = kit.bot("Reloader").join()
+    kit.op(bot.player())
+    bot.command("chatgames reload")
+    kit.waitTicks(40)
+    bot.quit()
+    bot.join()
+    bot.command("chatgames points")
+    bot.awaitReceived("chat", "You have [0-9]+ points", 200)
+}
