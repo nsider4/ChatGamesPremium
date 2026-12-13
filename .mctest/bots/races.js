@@ -26,7 +26,9 @@ exports.craft = async (bot, args) => {
   // one at a time, each from a fresh recipe, until the inventory shows it
   const goal = have() + args.count
   for (let tries = 0; have() < goal && tries < args.count * 3; tries++) {
-    const recipe = bot.recipesFor(item.id, null, 1, table)[0]
+    // right after a craft the server may not have put the leftover planks back in the bot's inventory yet
+    let recipe
+    for (let i = 0; i < 40 && !(recipe = bot.recipesFor(item.id, null, 1, table)[0]); i++) await sleep(50)
     if (!recipe) throw new Error(`no recipe for ${args.item} with ${bot.inventory.items().map(i => i.name + ' x' + i.count).join(', ')}`)
     const was = have()
     await bot.craft(recipe, 1, table)
