@@ -173,8 +173,20 @@ exports.start = async (bot, args) => {
       answer(quoted.split('').reverse().join(''))
     } else if (/to fill in/i.test(text)) {
       const pattern = new RegExp('^' + quoted.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/_/g, '.') + '$')
-      const word = (state.words.fillout || []).find(w => pattern.test(w))
-      if (word) answer(word)
+      // the blanks can fit more than one word ("C_pp_r"): try each in turn, like guess_the_number, until the round ends
+      const words = (state.words.fillout || []).filter(w => pattern.test(w))
+      if (words.length) answer(words[0])
+      if (words.length > 1) {
+        let next = 1
+        setTimeout(() => {
+          if (states.get(bot) !== state) return
+          state.guessing = setInterval(() => {
+            if (states.get(bot) !== state || next >= words.length) { clearInterval(state.guessing); state.guessing = null; return }
+            state.answered.push(words[next])
+            bot.chat(words[next++])
+          }, 700)
+        }, (args.delayMs || ANSWER_DELAY_MS) + 700)
+      }
     } else if (/write out/i.test(text)) {
       answer(quoted)
     } else if (/to solve/i.test(text)) {
