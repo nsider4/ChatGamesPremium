@@ -1,0 +1,169 @@
+# Written by `mctest init-ci`. Runs the mctest suite on GitHub Actions, one job per server version.
+# Started by hand (Actions tab, or `mctest run --remote`); it never runs on push.
+# Needs the MCTEST_TOKEN secret: a fine-grained token with read-only Contents access to nsider4/mctest.
+name: mctest
+on:
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: "Versions, comma-separated (empty: every version in .mctest/suite.yml)"
+        required: false
+        default: ""
+      tests:
+        description: "Only test files whose path contains this (empty: all)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  MCTEST_REPO: "nsider4/mctest"
+  MCTEST_VERSION: "0.1.0"
+  MCTEST_SHA256: "b825c3b95fcab879e7b201ce48e37e31cb7704369a838c63d9e77bc9d64da6ab"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      versions: ${{ steps.versions.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build the plugin
+        run: "mvn -B -q package -DskipTests"
+      - name: Pack the built jars
+        run: find . -path ./node_modules -prune -o -path '*/target/*.jar' -print | tar -czf "$RUNNER_TEMP/build.tgz" -T -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build
+          path: ${{ runner.temp }}/build.tgz
+          retention-days: 1
+      - name: Get mctest
+        env:
+          GH_TOKEN: ${{ secrets.MCTEST_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::set the MCTEST_TOKEN secret: a read-only token for $MCTEST_REPO"; exit 1
+          fi
+          cd "$RUNNER_TEMP"
+          gh release download "v$MCTEST_VERSION" -R "$MCTEST_REPO" -p "mctest-$MCTEST_VERSION.tar.gz" \
+            || { echo "::error::couldn't download mctest $MCTEST_VERSION from $MCTEST_REPO: check that the MCTEST_TOKEN secret is set and not expired"; exit 1; }
+          echo "$MCTEST_SHA256  mctest-$MCTEST_VERSION.tar.gz" | sha256sum -c
+          tar -xzf "mctest-$MCTEST_VERSION.tar.gz"
+          echo "$RUNNER_TEMP/mctest" >> "$GITHUB_PATH"
+      - id: versions
+        name: List the versions
+        env:
+          WANTED: ${{ inputs.versions }}
+        run: |
+          if [ -n "$WANTED" ]; then list=$(printf '%s' "$WANTED" | jq -Rc 'split(",") | map(gsub("^ +| +$"; ""))')
+          else list=$(mctest versions --json); fi
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(needs.build.outputs.versions) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Get mctest
+        env:
+          GH_TOKEN: ${{ secrets.MCTEST_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::set the MCTEST_TOKEN secret: a read-only token for $MCTEST_REPO"; exit 1
+          fi
+          cd "$RUNNER_TEMP"
+          gh release download "v$MCTEST_VERSION" -R "$MCTEST_REPO" -p "mctest-$MCTEST_VERSION.tar.gz" \
+            || { echo "::error::couldn't download mctest $MCTEST_VERSION from $MCTEST_REPO: check that the MCTEST_TOKEN secret is set and not expired"; exit 1; }
+          echo "$MCTEST_SHA256  mctest-$MCTEST_VERSION.tar.gz" | sha256sum -c
+          tar -xzf "mctest-$MCTEST_VERSION.tar.gz"
+          echo "$RUNNER_TEMP/mctest" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@v4
+        with:
+          name: build
+          path: ${{ runner.temp }}
+      - name: Unpack the built jars
+        run: tar -xzf "$RUNNER_TEMP/build.tgz"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.mctest/cache
+          key: mctest-${{ matrix.version }}-${{ env.MCTEST_VERSION }}-${{ hashFiles('.mctest/suite.yml') }}
+          restore-keys: |
+            mctest-${{ matrix.version }}-${{ env.MCTEST_VERSION }}-
+            mctest-${{ matrix.version }}-
+      - name: mctest run ${{ matrix.version }}
+        env:
+          VERSION: ${{ matrix.version }}
+          TESTS: ${{ inputs.tests }}
+        run: |
+          if [ -n "$TESTS" ]; then mctest run "$VERSION" --no-build -t "$TESTS"
+          else mctest run "$VERSION" --no-build; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report-${{ matrix.version }}
+          path: .mctest/runs/
+          retention-days: 7
+
+  report:
+    needs: [build, test]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Get mctest
+        env:
+          GH_TOKEN: ${{ secrets.MCTEST_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::set the MCTEST_TOKEN secret: a read-only token for $MCTEST_REPO"; exit 1
+          fi
+          cd "$RUNNER_TEMP"
+          gh release download "v$MCTEST_VERSION" -R "$MCTEST_REPO" -p "mctest-$MCTEST_VERSION.tar.gz" \
+            || { echo "::error::couldn't download mctest $MCTEST_VERSION from $MCTEST_REPO: check that the MCTEST_TOKEN secret is set and not expired"; exit 1; }
+          echo "$MCTEST_SHA256  mctest-$MCTEST_VERSION.tar.gz" | sha256sum -c
+          tar -xzf "mctest-$MCTEST_VERSION.tar.gz"
+          echo "$RUNNER_TEMP/mctest" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: report-*
+          path: parts
+      - name: Merge the reports
+        env:
+          VERSIONS: ${{ needs.build.outputs.versions }}
+        run: |
+          expect=$(printf '%s' "$VERSIONS" | jq -r 'join(",")')
+          set +e
+          mctest merge --expect "$expect" -o merged $(find parts -name report.json) > summary.txt
+          code=$?
+          set -e
+          cat summary.txt
+          { echo '```'; cat summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cp -R parts merged/
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report
+          path: merged/
+          retention-days: 7
