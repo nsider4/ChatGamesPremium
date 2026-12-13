@@ -71,6 +71,10 @@ test(exclusive: true, "unscramble with two winners rewards both players") {
         bot.command("chatgames points")
         bot.awaitReceived("chat", "You have [1-9][0-9]* points", 100)
     }
+    // an earlier round's 10% roll can have scheduled a global game (it starts 5 s later, with chance-after-game 0 or not):
+    // with two players online it starts now, and would still be running in the next test. Let it start, then end it.
+    kit.waitTicks(120)
+    kit.command("chatgames stop")
 }
 
 test(exclusive: true, "stop ends the running game with no winner") {
