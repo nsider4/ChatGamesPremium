@@ -28,7 +28,31 @@ jobs:
     outputs:
       versions: ${{ steps.versions.outputs.list }}
     steps:
+      # first, before anything from the repo runs: a build step can change PATH or env for the steps after it
+      - name: Get mctest
+        env:
+          GH_TOKEN: ${{ secrets.MCTEST_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::set the MCTEST_TOKEN secret: a read-only token for $MCTEST_REPO"; exit 1
+          fi
+          cd "$RUNNER_TEMP"
+          gh release download "v$MCTEST_VERSION" -R "$MCTEST_REPO" -p "mctest-$MCTEST_VERSION.tar.gz" \
+            || { echo "::error::couldn't download mctest $MCTEST_VERSION from $MCTEST_REPO: check that the MCTEST_TOKEN secret is set and not expired"; exit 1; }
+          echo "$MCTEST_SHA256  mctest-$MCTEST_VERSION.tar.gz" | sha256sum -c
+          tar -xzf "mctest-$MCTEST_VERSION.tar.gz"
+          echo "$RUNNER_TEMP/mctest" >> "$GITHUB_PATH"
+          # mctest needs Java 21; setup-java may point JAVA_HOME at the plugin's build Java
+          echo "MCTEST_JAVA=$JAVA_HOME_21_X64/bin/java" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
+      - id: versions
+        name: List the versions
+        env:
+          WANTED: ${{ inputs.versions }}
+        run: |
+          if [ -n "$WANTED" ]; then list=$(printf '%s' "$WANTED" | jq -Rc 'split(",") | map(gsub("^ +| +$"; ""))')
+          else list=$(mctest versions --json); fi
+          echo "list=$list" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -43,27 +67,6 @@ jobs:
           name: build
           path: ${{ runner.temp }}/build.tgz
           retention-days: 1
-      - name: Get mctest
-        env:
-          GH_TOKEN: ${{ secrets.MCTEST_TOKEN }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::error::set the MCTEST_TOKEN secret: a read-only token for $MCTEST_REPO"; exit 1
-          fi
-          cd "$RUNNER_TEMP"
-          gh release download "v$MCTEST_VERSION" -R "$MCTEST_REPO" -p "mctest-$MCTEST_VERSION.tar.gz" \
-            || { echo "::error::couldn't download mctest $MCTEST_VERSION from $MCTEST_REPO: check that the MCTEST_TOKEN secret is set and not expired"; exit 1; }
-          echo "$MCTEST_SHA256  mctest-$MCTEST_VERSION.tar.gz" | sha256sum -c
-          tar -xzf "mctest-$MCTEST_VERSION.tar.gz"
-          echo "$RUNNER_TEMP/mctest" >> "$GITHUB_PATH"
-      - id: versions
-        name: List the versions
-        env:
-          WANTED: ${{ inputs.versions }}
-        run: |
-          if [ -n "$WANTED" ]; then list=$(printf '%s' "$WANTED" | jq -Rc 'split(",") | map(gsub("^ +| +$"; ""))')
-          else list=$(mctest versions --json); fi
-          echo "list=$list" >> "$GITHUB_OUTPUT"
 
   test:
     needs: build
@@ -94,13 +97,18 @@ jobs:
           echo "$MCTEST_SHA256  mctest-$MCTEST_VERSION.tar.gz" | sha256sum -c
           tar -xzf "mctest-$MCTEST_VERSION.tar.gz"
           echo "$RUNNER_TEMP/mctest" >> "$GITHUB_PATH"
+          # mctest needs Java 21; setup-java may point JAVA_HOME at the plugin's build Java
+          echo "MCTEST_JAVA=$JAVA_HOME_21_X64/bin/java" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         with:
           name: build
           path: ${{ runner.temp }}
       - name: Unpack the built jars
         run: tar -xzf "$RUNNER_TEMP/build.tgz"
-      - uses: actions/cache@v4
+      # a run can only read caches saved on its own branch or the default branch: each --remote run has a new
+      # branch, so what they share is what a run on the default branch saved (init-ci says to start one)
+      - id: cache
+        uses: actions/cache/restore@v4
         with:
           path: ~/.mctest/cache
           key: mctest-${{ matrix.version }}-${{ env.MCTEST_VERSION }}-${{ hashFiles('.mctest/suite.yml') }}
@@ -114,6 +122,12 @@ jobs:
         run: |
           if [ -n "$TESTS" ]; then mctest run "$VERSION" --no-build -t "$TESTS"
           else mctest run "$VERSION" --no-build; fi
+      # also when a test failed: the downloads are as good either way
+      - uses: actions/cache/save@v4
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.mctest/cache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -144,6 +158,8 @@ jobs:
           echo "$MCTEST_SHA256  mctest-$MCTEST_VERSION.tar.gz" | sha256sum -c
           tar -xzf "mctest-$MCTEST_VERSION.tar.gz"
           echo "$RUNNER_TEMP/mctest" >> "$GITHUB_PATH"
+          # mctest needs Java 21; setup-java may point JAVA_HOME at the plugin's build Java
+          echo "MCTEST_JAVA=$JAVA_HOME_21_X64/bin/java" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         with:
           pattern: report-*
