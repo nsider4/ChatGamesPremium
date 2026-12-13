@@ -61,6 +61,8 @@ test(exclusive: true, "hunt: a player kills 3 chickens") {
     race("hunt CHICKEN 3", bot, "Hunter", 200) {
         chickens.each { c ->
             for (int i = 0; i < 10 && kit.onEntity(c) { !c.dead && c.valid }; i++) {
+                // a hit chicken runs off: stand next to it again before each swing
+                bot.teleport(kit.onEntity(c) { c.location.clone().add(1.2, 0, 0) })
                 bot.attack(c)
                 kit.waitTicks(12)
             }
