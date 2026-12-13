@@ -136,6 +136,8 @@ test(exclusive: true, "tame: a player tames a wolf with bones") {
     race("tame WOLF 1", bot, "Tamer", 200) {
         // each bone tames with a chance of 1 in 3
         for (int i = 0; i < 40 && !kit.onEntity(wolf) { wolf.tamed }; i++) {
+            // a wolf wanders off: stand next to it again before each bone
+            bot.teleport(kit.onEntity(wolf) { wolf.location.clone().add(1.2, 0, 0) })
             bot.interact(wolf)
             kit.waitTicks(8)
         }
@@ -148,11 +150,12 @@ test(exclusive: true, "shear: a player shears 3 sheep") {
     bot.equip("shears")
     def sheep = [[1, 1], [-1, 1], [1, -1]].collect { d -> kit.spawn(kit.arena().at(d[0] + 0.5, 0, d[1] + 0.5), "sheep") }
     race("shear SHEEP 3", bot, "Shearer", 200) {
-        // again for any still woolly: a just spawned sheep can wander off or not be tracked by the bot yet
+        // again for any still woolly, next to each: a just spawned sheep can wander off or not be tracked by the bot yet
         for (int round = 0; round < 8; round++) {
             def woolly = sheep.findAll { s -> !kit.onEntity(s) { s.isSheared() } }
             if (woolly.isEmpty()) break
             woolly.each { s ->
+                bot.teleport(kit.onEntity(s) { s.location.clone().add(1.2, 0, 0) })
                 bot.interact(s)
                 kit.waitTicks(10)
             }
