@@ -13,14 +13,18 @@ on:
         description: "Only test files whose path contains this (empty: all)"
         required: false
         default: ""
+      camera:
+        description: "The version that gets pictures and clips from a real client (.mctest/camera.yml; empty: none)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
 env:
   MCTEST_REPO: "nsider4/mctest"
-  MCTEST_VERSION: "0.1.0"
-  MCTEST_SHA256: "b825c3b95fcab879e7b201ce48e37e31cb7704369a838c63d9e77bc9d64da6ab"
+  MCTEST_VERSION: "0.2.0"
+  MCTEST_SHA256: "7a361614e472ea78344b50643039167227d14fbcda12e9dff0219d0e4c113d19"
 
 jobs:
   build:
@@ -115,19 +119,45 @@ jobs:
           restore-keys: |
             mctest-${{ matrix.version }}-${{ env.MCTEST_VERSION }}-
             mctest-${{ matrix.version }}-
+      # the camera: a virtual screen, software OpenGL and ffmpeg, on the one version that films
+      - name: Camera tools
+        if: inputs.camera != '' && inputs.camera == matrix.version
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends xvfb ffmpeg libgl1-mesa-dri libglx-mesa0
+      # the client (about 200 MB) has its own cache: the default branch's run, which films nothing, never fills it
+      - id: client
+        name: Camera client from the cache
+        if: inputs.camera != '' && inputs.camera == matrix.version
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.mctest/client
+            !~/.mctest/client/game
+          key: mctest-client-${{ matrix.version }}-${{ env.MCTEST_VERSION }}
+          restore-keys: |
+            mctest-client-${{ matrix.version }}-
       - name: mctest run ${{ matrix.version }}
         env:
           VERSION: ${{ matrix.version }}
           TESTS: ${{ inputs.tests }}
+          CAMERA: ${{ inputs.camera }}
         run: |
-          if [ -n "$TESTS" ]; then mctest run "$VERSION" --no-build -t "$TESTS"
-          else mctest run "$VERSION" --no-build; fi
+          if [ -n "$CAMERA" ] && [ "$CAMERA" = "$VERSION" ]; then set -- --camera; fi
+          if [ -n "$TESTS" ]; then mctest run "$VERSION" --no-build "$@" -t "$TESTS"
+          else mctest run "$VERSION" --no-build "$@"; fi
       # also when a test failed: the downloads are as good either way
       - uses: actions/cache/save@v4
         if: always() && steps.cache.outputs.cache-hit != 'true'
         with:
           path: ~/.mctest/cache
           key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Camera client into the cache
+        if: always() && inputs.camera != '' && inputs.camera == matrix.version && steps.client.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.mctest/client
+            !~/.mctest/client/game
+          key: ${{ steps.client.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
