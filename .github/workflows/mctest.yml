@@ -23,8 +23,8 @@ permissions:
 
 env:
   MCTEST_REPO: "nsider4/mctest"
-  MCTEST_VERSION: "0.2.0"
-  MCTEST_SHA256: "7a361614e472ea78344b50643039167227d14fbcda12e9dff0219d0e4c113d19"
+  MCTEST_VERSION: "0.2.1"
+  MCTEST_SHA256: "d76761eb45a32cafc36b3df5f4aa6054999e8e191d1b61adb89cfbcad255cfa5"
 
 jobs:
   build:
