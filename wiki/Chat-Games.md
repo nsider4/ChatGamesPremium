@@ -80,6 +80,9 @@ A Christmas game (added in 2.0.9). Several gifts drop in one message. Each playe
 one, each gift opens once, and each hides a tier drawn by chance: by default Common, Rare,
 Legendary or Coal. Every opening is announced, and the end shows what was left unopened.
 
+It starts switched off (`enable: false`), so you can set its rewards first. `/chatgames gift_drop`
+works while it's off, to try it.
+
 ```yaml
 gift_drop:
   active-dates: '12-15 to 01-06'   # the rotation only picks it between these days

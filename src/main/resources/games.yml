@@ -370,8 +370,10 @@ trivia:
 #hides a prize tier. Every opening is announced, and the end shows the gifts nobody opened.
 #All its wording is in messages.yml, so it can become a year-round game (a mystery box, a crate)
 #by changing the text there and removing active-dates.
+#It starts switched off: set your own rewards in rewards.yml (gift_drop), then set enable: true.
+#/chatgames gift_drop works while it's off, to try it first.
 gift_drop:
-  enable: true
+  enable: false
   #The rotation only picks it between these dates (month-day, both included; the time zone
   #in challenges.yml). Remove the line to play it all year. /chatgames gift_drop works any day.
   active-dates: '12-15 to 01-06'

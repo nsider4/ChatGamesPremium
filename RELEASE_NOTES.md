@@ -1,9 +1,9 @@
 # ChatGames-Premium 2.0.9
 
-The Christmas update, with a new game: Gift Drop. Nothing to change in your config files: the new game's settings, messages and rewards are added to your files on the first start.
+The Christmas update, with a new game: Gift Drop. Nothing to change in your config files: the new game's settings, messages and rewards are added to your files on the first start. Gift Drop starts switched off, so you can set its rewards first: then set `enable: true` under `gift_drop` in games.yml (or try it any time with `/chatgames gift_drop`).
 
 - **Gift Drop:** several gifts (3 to 5 by default) drop in one chat message. Each player can click one, each gift opens once, and each hides a prize tier drawn by chance: Common, Rare, Legendary, or Coal (worth no points, and it gives a lump of coal). Every opening is announced to the server, and at the end everyone sees what was left under the tree, including the Legendary nobody got to in time. Tiers, chances, points and rewards are all yours to change (games.yml `gift_drop.tiers`, rewards.yml `gift_drop.rewards.<tier>`). Start one with `/chatgames gift_drop [gifts]`; the permission is `chatgames.start.gift_drop`.
-- **Only over the holidays:** the rotation plays Gift Drop from December 15 to January 6 (`active-dates` in games.yml), then leaves it out until next December by itself. Remove the line to keep it all year: all of its Christmas wording is in messages.yml, so it can become a mystery box or a crate with text changes only. `active-dates` works on any chat game, for your own seasonal games.
+- **Only over the holidays:** once enabled, the rotation plays Gift Drop from December 15 to January 6 (`active-dates` in games.yml), then leaves it out until next December by itself. Remove the line to keep it all year: all of its Christmas wording is in messages.yml, so it can become a mystery box or a crate with text changes only. `active-dates` works on any chat game, for your own seasonal games.
 
 # ChatGames-Premium 2.0.8
 
