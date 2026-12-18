@@ -14,7 +14,24 @@ on:
         required: false
         default: ""
       camera:
-        description: "The version that gets pictures and clips from a real client (.mctest/camera.yml; empty: none)"
+        description: "The version that records its bots for pictures and clips (.mctest/camera.yml), filmed after its servers stop; empty: none"
+        required: false
+        default: ""
+      # mctest film <run> --github: films a run's recordings (sent on the branch) instead of running tests
+      film:
+        description: "A run to film from its recordings (mctest film --github fills this in; empty: run the tests)"
+        required: false
+        default: ""
+      film_test:
+        description: "Only this test (file::name)"
+        required: false
+        default: ""
+      film_shot:
+        description: "The shot (empty: camera.yml's)"
+        required: false
+        default: ""
+      film_look:
+        description: "plain or pretty (empty: camera.yml's)"
         required: false
         default: ""
 
@@ -23,11 +40,12 @@ permissions:
 
 env:
   MCTEST_REPO: "nsider4/mctest"
-  MCTEST_VERSION: "0.2.2"
-  MCTEST_SHA256: "2b93b2e932cc19f88f4d43b0077b5b14803c89a1e01e9789ac2c0aad5153ab82"
+  MCTEST_VERSION: "0.3.0"
+  MCTEST_SHA256: "f90136a00ae16bcdd0fcb32bde211d0c500f441c191799896d2d4dcf477b4e8a"
 
 jobs:
   build:
+    if: inputs.film == ''
     runs-on: ubuntu-latest
     outputs:
       versions: ${{ steps.versions.outputs.list }}
@@ -119,19 +137,24 @@ jobs:
           restore-keys: |
             mctest-${{ matrix.version }}-${{ env.MCTEST_VERSION }}-
             mctest-${{ matrix.version }}-
-      # the camera: a virtual screen, software OpenGL and ffmpeg, on the one version that films
+      # the camera: the bots of the version that films record, and after its servers stop the runner films them
+      # on a virtual screen with software OpenGL and ffmpeg
+      # a failed install (apt down) only loses the film: the tests still run and the camera check says why
       - name: Camera tools
         if: inputs.camera != '' && inputs.camera == matrix.version
+        continue-on-error: true
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends xvfb ffmpeg libgl1-mesa-dri libglx-mesa0
       # the client (about 200 MB) has its own cache: the default branch's run, which films nothing, never fills it
       - id: client
         name: Camera client from the cache
         if: inputs.camera != '' && inputs.camera == matrix.version
+        continue-on-error: true
         uses: actions/cache/restore@v4
         with:
           path: |
             ~/.mctest/client
             !~/.mctest/client/game
+            ~/.mctest/tools/ViaProxy-*.jar
           key: mctest-client-${{ matrix.version }}-${{ env.MCTEST_VERSION }}
           restore-keys: |
             mctest-client-${{ matrix.version }}-
@@ -157,12 +180,18 @@ jobs:
           path: |
             ~/.mctest/client
             !~/.mctest/client/game
+            ~/.mctest/tools/ViaProxy-*.jar
           key: ${{ steps.client.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: report-${{ matrix.version }}
-          path: .mctest/runs/
+          # the filming client's own folders stay behind: only the pictures, clips and recordings go up
+          path: |
+            .mctest/runs/
+            !.mctest/runs/*/film/game
+            !.mctest/runs/*/film/natives
+            !.mctest/runs/*/film/normalised
           retention-days: 7
 
   report:
@@ -213,3 +242,83 @@ jobs:
           name: report
           path: merged/
           retention-days: 7
+
+  # mctest film <run> --github: no plugin build and no servers, only the run's recordings played to the camera client
+  film:
+    if: inputs.film != ''
+    runs-on: ubuntu-latest
+    env:
+      RUN: ${{ inputs.film }}
+      TEST: ${{ inputs.film_test }}
+      SHOT: ${{ inputs.film_shot }}
+      LOOK: ${{ inputs.film_look }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Get mctest
+        env:
+          GH_TOKEN: ${{ secrets.MCTEST_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::set the MCTEST_TOKEN secret: a read-only token for $MCTEST_REPO"; exit 1
+          fi
+          cd "$RUNNER_TEMP"
+          gh release download "v$MCTEST_VERSION" -R "$MCTEST_REPO" -p "mctest-$MCTEST_VERSION.tar.gz" \
+            || { echo "::error::couldn't download mctest $MCTEST_VERSION from $MCTEST_REPO: check that the MCTEST_TOKEN secret is set and not expired"; exit 1; }
+          echo "$MCTEST_SHA256  mctest-$MCTEST_VERSION.tar.gz" | sha256sum -c
+          tar -xzf "mctest-$MCTEST_VERSION.tar.gz"
+          echo "$RUNNER_TEMP/mctest" >> "$GITHUB_PATH"
+          # mctest needs Java 21; setup-java may point JAVA_HOME at the plugin's build Java
+          echo "MCTEST_JAVA=$JAVA_HOME_21_X64/bin/java" >> "$GITHUB_ENV"
+      - name: Camera tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends xvfb ffmpeg libgl1-mesa-dri libglx-mesa0
+      - id: client
+        name: Camera client from the cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.mctest/client
+            !~/.mctest/client/game
+            ~/.mctest/tools/ViaProxy-*.jar
+          key: mctest-client-film-${{ env.MCTEST_VERSION }}
+          restore-keys: |
+            mctest-client-
+      - name: mctest film
+        run: |
+          [[ $RUN =~ ^[0-9A-Za-z-]{1,60}$ ]] || { echo "not a run id: $RUN"; exit 1; }
+          src=".mctest/film-upload/$RUN"
+          if [ ! -d "$src" ] || [ -L "$src" ]; then echo "the branch has no $src"; exit 1; fi
+          mkdir -p .mctest/runs
+          rm -rf ".mctest/runs/$RUN"
+          cp -R "$src" ".mctest/runs/$RUN"
+          set --
+          if [ -n "$TEST" ]; then set -- "$@" --test "$TEST"; fi
+          if [ -n "$SHOT" ]; then set -- "$@" --shot "$SHOT"; fi
+          if [ -n "$LOOK" ]; then set -- "$@" --look "$LOOK"; fi
+          mctest film "$RUN" "$@"
+      - name: Camera client into the cache
+        if: always() && steps.client.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.mctest/client
+            !~/.mctest/client/game
+            ~/.mctest/tools/ViaProxy-*.jar
+          key: ${{ steps.client.outputs.cache-primary-key }}
+      # the report and the pictures and clips: what mctest film --github brings back into the run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: film
+          path: |
+            .mctest/runs/
+            !.mctest/runs/*/recordings
+            !.mctest/runs/*/film/game
+            !.mctest/runs/*/film/natives
+            !.mctest/runs/*/film/normalised
+          retention-days: 1
