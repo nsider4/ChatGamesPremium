@@ -30,6 +30,10 @@ public final class Round {
     private final Map<String, String> placeholders;
     /** Clickable/hoverable chat text, or null. */
     @Nullable private final ComponentSpec component;
+    /** Every interactive text, in order; several share one placeholder in Gift Drop. */
+    private final List<ComponentSpec> components;
+    /** Gift Drop: each gift's key (its click answer) and the tier it hides, in the order shown. Empty otherwise. */
+    private final Map<String, String> gifts;
     /** Seconds the list stays on screen before chat is cleared; 0 for games without a memorise phase. */
     private final int memorizeSeconds;
     /** The answer is a comma separated list (Memorize). */
@@ -44,7 +48,9 @@ public final class Round {
         this.answers = Collections.unmodifiableList(new ArrayList<>(builder.answers));
         this.display = builder.display;
         this.placeholders = Collections.unmodifiableMap(new LinkedHashMap<>(builder.placeholders));
-        this.component = builder.component;
+        this.components = Collections.unmodifiableList(new ArrayList<>(builder.components));
+        this.component = components.isEmpty() ? null : components.get(0);
+        this.gifts = Collections.unmodifiableMap(new LinkedHashMap<>(builder.gifts));
         this.memorizeSeconds = builder.memorizeSeconds;
         this.listAnswer = builder.listAnswer;
         this.orderMatters = builder.orderMatters;
@@ -61,7 +67,16 @@ public final class Round {
      *         {@code /chatgames <key>}, as in Clickable and API games built the same way
      */
     public boolean isClickAnswer(@Nonnull String key) {
-        return component != null && ("/chatgames " + key).equals(component.getClickCommand()) && answers.contains(key);
+        if (!answers.contains(key)) return false;
+        for (ComponentSpec spec : components) {
+            if (("/chatgames " + key).equals(spec.getClickCommand())) return true;
+        }
+        return false;
+    }
+
+    /** @return true for a Gift Drop round */
+    public boolean hasGifts() {
+        return !gifts.isEmpty();
     }
 
     public static Builder builder(@Nonnull GameType type, @Nonnull String answer) {
@@ -73,7 +88,8 @@ public final class Round {
         private final List<String> answers = new ArrayList<>();
         private String display = "";
         private final Map<String, String> placeholders = new LinkedHashMap<>();
-        private ComponentSpec component;
+        private final List<ComponentSpec> components = new ArrayList<>();
+        private final Map<String, String> gifts = new LinkedHashMap<>();
         private int memorizeSeconds;
         private boolean listAnswer;
         private boolean orderMatters = true;
@@ -105,9 +121,17 @@ public final class Round {
             return this;
         }
 
+        /** Adds interactive text; null is ignored. */
         public Builder component(ComponentSpec component) {
-            this.component = component;
+            if (component != null) this.components.add(component);
             return this;
+        }
+
+        /** A gift: its key is an answer, reached only by clicking it. */
+        public Builder gift(String key, String tier, ComponentSpec component) {
+            gifts.put(key, tier);
+            answer(key);
+            return component(component);
         }
 
         public Builder memorize(int seconds) {

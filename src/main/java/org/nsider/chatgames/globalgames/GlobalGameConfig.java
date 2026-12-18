@@ -57,7 +57,7 @@ public final class GlobalGameConfig {
      *         get there by guessing)
      */
     public static boolean supports(@Nonnull GameType type) {
-        return type != GameType.MEMORIZE && type != GameType.GUESS_THE_NUMBER;
+        return type != GameType.MEMORIZE && type != GameType.GUESS_THE_NUMBER && type != GameType.GIFT_DROP;
     }
 
     @Nonnull

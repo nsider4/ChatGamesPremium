@@ -365,3 +365,41 @@ trivia:
   #__Leave the following 2 empty to disable them__
   titleMessage: '&bTRIVIA'
   subtitleMessage: '&aCheck Chat!'
+
+#A Christmas game. Several gifts drop at once; each player can open one, and each gift
+#hides a prize tier. Every opening is announced, and the end shows the gifts nobody opened.
+#All its wording is in messages.yml, so it can become a year-round game (a mystery box, a crate)
+#by changing the text there and removing active-dates.
+gift_drop:
+  enable: true
+  #The rotation only picks it between these dates (month-day, both included; the time zone
+  #in challenges.yml). Remove the line to play it all year. /chatgames gift_drop works any day.
+  active-dates: '12-15 to 01-06'
+  weight: 2
+  #How many gifts drop: a number or a range like 3-5 (2 to 8). 'winners' isn't used: each gift is one.
+  #/chatgames gift_drop <amount> drops that many.
+  gifts: '3-5'
+  countdown:
+    enable: true
+    last-seconds: 10
+
+  timeToGuess_seconds: 20
+  titleMessage: '&c&lGIFT DROP'
+  subtitleMessage: '&aOpen a gift in chat!'
+  #What a gift can hide. Name tiers as you like; each one can have a name and an 'opened'
+  #message in messages.yml, and rewards in rewards.yml (gift_drop.rewards.<tier>).
+  #  chance: how likely it is compared to the others (0 = never)
+  #  points: points for opening it
+  tiers:
+    common:
+      chance: 60
+      points: 1
+    rare:
+      chance: 25
+      points: 2
+    legendary:
+      chance: 5
+      points: 5
+    coal:
+      chance: 10
+      points: 0

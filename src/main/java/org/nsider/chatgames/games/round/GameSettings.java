@@ -8,6 +8,9 @@ import org.nsider.chatgames.api.GameType;
 import org.nsider.inventorymanager.extras.Nonnull;
 import org.nsider.inventorymanager.extras.Nullable;
 
+import java.time.LocalDate;
+import java.util.Locale;
+
 /**
  * One chat game's settings from games.yml, with a default for every value a
  * 1.9.9 file may not have. Read fresh for each round, so /chatgames reload
@@ -40,6 +43,8 @@ public final class GameSettings {
     private final boolean countdownEnabled;
     /** The action bar countdown shows during the last N seconds; 0 means the whole round. */
     private final int countdownLastSeconds;
+    /** {@code active-dates}, e.g. "12-15 to 01-06": the rotation only picks the game between them. Empty for all year. */
+    private final String activeDates;
 
     public GameSettings(@Nonnull GameType type, @Nullable ConfigurationSection section) {
         this.type = type;
@@ -59,6 +64,49 @@ public final class GameSettings {
         this.hintsMax = Math.max(0, Math.min(Hints.PREPARED, s.getInt("hints.max", 1)));
         this.countdownEnabled = s.getBoolean("countdown.enable", false);
         this.countdownLastSeconds = Math.max(0, s.getInt("countdown.last-seconds", 10));
+        this.activeDates = s.getString("active-dates", "").trim();
+    }
+
+    /**
+     * @return true if the rotation may pick the game on this day: always without {@code active-dates}
+     *         or with one that can't be read, otherwise between its two dates (both included)
+     */
+    public boolean isActiveOn(@Nonnull LocalDate day) {
+        return isActiveOn(activeDates, day);
+    }
+
+    /**
+     * @param dates "MM-DD to MM-DD"; a range that ends before it starts runs over the new year
+     */
+    public static boolean isActiveOn(@Nullable String dates, @Nonnull LocalDate day) {
+        int[] range = parseDates(dates);
+        if (range == null) return true;
+        int today = day.getMonthValue() * 100 + day.getDayOfMonth();
+        return range[0] <= range[1] ? today >= range[0] && today <= range[1] : today >= range[0] || today <= range[1];
+    }
+
+    /** @return {start, end} as MMDD numbers, or null if empty or not in the "MM-DD to MM-DD" form */
+    @Nullable
+    public static int[] parseDates(@Nullable String dates) {
+        if (dates == null) return null;
+        String[] parts = dates.trim().toLowerCase(Locale.ROOT).split("\\s+to\\s+");
+        if (parts.length != 2) return null;
+        int start = monthDay(parts[0]);
+        int end = monthDay(parts[1]);
+        return start < 0 || end < 0 ? null : new int[]{start, end};
+    }
+
+    private static int monthDay(String text) {
+        String[] parts = text.trim().split("[-/]");
+        if (parts.length != 2) return -1;
+        try {
+            int month = Integer.parseInt(parts[0].trim());
+            int day = Integer.parseInt(parts[1].trim());
+            if (month < 1 || month > 12 || day < 1 || day > 31) return -1;
+            return month * 100 + day;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     /**

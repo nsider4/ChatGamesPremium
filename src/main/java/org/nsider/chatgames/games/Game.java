@@ -57,6 +57,10 @@ public class Game {
     @Getter(lombok.AccessLevel.NONE)
     private final AtomicBoolean finished = new AtomicBoolean();
 
+    /** Gift Drop: who opened each gift, by its key. */
+    @Getter(lombok.AccessLevel.NONE)
+    private final Map<String, UUID> openedGifts = new ConcurrentHashMap<>();
+
     /**
      * Constructs a new {@code Game} instance with the specified type and answer.
      *
@@ -72,7 +76,9 @@ public class Game {
      * A game for a generated round, played with the given settings.
      */
     public Game(@Nonnull Round round, @Nonnull GameSettings settings) {
-        this(round.getType(), round.getMainAnswer(), settings.getWinners(), round, settings);
+        // Each gift is one place, and Discord shows the number of gifts rather than a click key
+        this(round.getType(), round.hasGifts() ? round.getDisplay() : round.getMainAnswer(),
+                round.hasGifts() ? round.getGifts().size() : settings.getWinners(), round, settings);
     }
 
     private Game(GameType gameType, String answer, int maxWinners, Round round, GameSettings settings) {
@@ -117,6 +123,26 @@ public class Game {
         PlayerResult result = new PlayerResult(uuid, getElapsedSeconds(), results.size() + 1);
         results.put(uuid, result);
         return result;
+    }
+
+    /**
+     * Gift Drop: opens a gift for the player, who then holds the next place.
+     *
+     * @return the player's result, or null if the gift was already opened, the player already
+     *         opened one, or the game has finished
+     */
+    @Nullable
+    public synchronized PlayerResult openGift(UUID uuid, String key) {
+        if (openedGifts.containsKey(key)) return null;
+        PlayerResult result = claimPlace(uuid);
+        if (result != null) openedGifts.put(key, uuid);
+        return result;
+    }
+
+    /** @return who opened the gift, or null if it is still wrapped */
+    @Nullable
+    public UUID openedBy(String key) {
+        return openedGifts.get(key);
     }
 
     /**

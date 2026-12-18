@@ -47,6 +47,16 @@ public class RewardManager {
     }
 
     /**
+     * Gift Drop: the rewards for the tier a gift hid, from {@code <game>.rewards.<tier>}. None if the tier has none.
+     */
+    @Nonnull
+    public List<String> tierRewards(@Nonnull String game, @Nonnull Player player, @Nonnull String tier) {
+        ConfigurationSection section = ConfigManager.getRewards().getConfigurationSection(game + ".rewards." + tier);
+        if (section == null) return Collections.emptyList();
+        return select(game, section, null, player);
+    }
+
+    /**
      * @param names the reward names a race lists in races.yml
      */
     @Nonnull

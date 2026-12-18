@@ -131,6 +131,28 @@ trivia:
         data:
           - '[consolecmd] give %player% iron_block 5'
 
+#GIFT DROP: rewards by the tier the gift hid (the tiers are in games.yml), not by place.
+#A tier with no rewards here gives only its points.
+gift_drop:
+  rewards:
+    common:
+      reward_1:
+        data:
+          - '[consolecmd] give %player% iron_ingot 8'
+    rare:
+      reward_1:
+        data:
+          - '[consolecmd] give %player% diamond 3'
+    legendary:
+      reward_1:
+        data:
+          - '[consolecmd] give %player% diamond_block 2'
+          - '[broadcast] &6&l» &e%player% &7found &62 diamond blocks &7in a legendary gift!'
+    coal:
+      reward_1:
+        data:
+          - '[consolecmd] give %player% coal 1'
+
 #FROM HERE ON, IT'S REWARDS FOR RACES WHICH ONLY HAVE 1 WINNER
 #
 #A DIFFERENT FORMAT IS USED! READ CAREFULLY

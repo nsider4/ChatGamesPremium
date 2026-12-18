@@ -38,6 +38,12 @@ public class GameUtils {
         plugin.getScheduler().global(() -> processRewards(plugin.getRewardManager().chatGameRewards(game, player, place), player));
     }
 
+    /** Gift Drop: gives the rewards of the tier the player's gift hid. */
+    public void giveTierRewards(String game, Player player, String tier) {
+        if (player == null) return;
+        plugin.getScheduler().global(() -> processRewards(plugin.getRewardManager().tierRewards(game, player, tier), player));
+    }
+
     /**
      * Gives a race winner the rewards races.yml lists for the race's target and amount.
      *

@@ -1,6 +1,7 @@
 package org.nsider.chatgames.games.manager;
 
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.nsider.chatgames.ChatGames;
 import org.nsider.chatgames.config.ConfigManager;
@@ -12,6 +13,7 @@ import org.nsider.chatgames.games.Game;
 import org.nsider.chatgames.games.round.AnswerChecker;
 import org.nsider.chatgames.games.round.GameSettings;
 import org.nsider.chatgames.games.round.Round;
+import org.nsider.chatgames.games.round.generators.GiftDropRoundGenerator;
 import org.nsider.chatgames.api.PlayerResult;
 import org.nsider.chatgames.api.event.ChatGamesAnswerEvent;
 import org.nsider.chatgames.api.event.ChatGamesWinEvent;
@@ -22,6 +24,8 @@ import org.nsider.chatgames.model.player.Stat;
 import org.nsider.chatgames.progression.Activity;
 import org.nsider.chatgames.utils.messages.MessageUtils;
 import org.nsider.inventorymanager.extras.Nonnull;
+
+import java.util.UUID;
 
 /**
  * Checks answers and pays out wins. Chat arrives on async threads (and on Folia,
@@ -61,8 +65,62 @@ public final class AnswerHandler {
         Game game = plugin.getGameManager().getGame();
         Round round = game == null ? null : game.getRound();
         if (round == null || !round.isClickAnswer(key)) return false;
-        submit(player, game, key);
+        if (round.hasGifts()) {
+            openGift(player, game, key);
+        } else {
+            submit(player, game, key);
+        }
         return true;
+    }
+
+    /** Gift Drop: one gift per player, each gift opened once, and the gift's tier sets the prize. */
+    private void openGift(Player player, Game game, String key) {
+        Round round = game.getRound();
+        GameSettings settings = game.getSettings();
+        if (round == null || settings == null || game.isFinished()) return;
+        GameManager manager = plugin.getGameManager();
+        if (!manager.gamesIsToggled(player) || !manager.worldEnabled(player)) return;
+        if (game.hasResult(player.getUniqueId())) {
+            sendGiftMessage(player, round, "already_opened", null);
+            return;
+        }
+        if (game.openedBy(key) != null) {
+            sendGiftMessage(player, round, "gift_taken", game.openedBy(key));
+            return;
+        }
+
+        long millis = game.getElapsedMillis();
+        if (millis < settings.getMinAnswerMillis()) {
+            plugin.getLogger().warning(player.getName() + " opened a gift in " + millis + " ms (minimum "
+                    + settings.getMinAnswerMillis() + " ms); the click was ignored.");
+            return;
+        }
+        ChatGamesAnswerEvent answered = new ChatGamesAnswerEvent(player, game.getGameType(), key, millis);
+        Bukkit.getPluginManager().callEvent(answered);
+        if (answered.isCancelled()) return;
+
+        PlayerResult placed = game.openGift(player.getUniqueId(), key);
+        if (placed == null) {
+            // Someone opened it (or the round ended) a moment earlier
+            UUID by = game.openedBy(key);
+            if (by != null && !by.equals(player.getUniqueId())) sendGiftMessage(player, round, "gift_taken", by);
+            return;
+        }
+        String tier = round.getGifts().get(key);
+        int points = GiftDropRoundGenerator.points(settings.getSection(), tier);
+        award(player, game, settings, placed, points, tier);
+        // Announced on the global thread, in order with the end of the game
+        plugin.getScheduler().global(() -> manager.getAnnouncer().announceGiftOpened(game, player, tier, points));
+        if (game.isFull()) plugin.getScheduler().global(() -> manager.conclude(game));
+    }
+
+    private static void sendGiftMessage(Player player, Round round, String key, UUID opener) {
+        ConfigurationSection section =
+                GameConfigManager.section(ConfigManager.getMessagesConfig(), round.getType());
+        String text = section == null ? null : section.getString(key);
+        if (text == null || text.isEmpty()) return;
+        String name = opener == null ? "" : String.valueOf(Bukkit.getOfflinePlayer(opener).getName());
+        MessageUtils.sendMessage(player, text.replace("%player%", name));
     }
 
     private boolean submit(Player player, Game game, String message) {
@@ -100,7 +158,7 @@ public final class AnswerHandler {
         PlayerResult placed = game.claimPlace(player.getUniqueId());
         if (placed == null) return false; // every place was taken a moment earlier
 
-        award(player, game, settings, placed);
+        award(player, game, settings, placed, settings.getPoints(), null);
         if (game.isFull()) {
             plugin.getScheduler().global(() -> manager.conclude(game));
         } else {
@@ -110,14 +168,15 @@ public final class AnswerHandler {
         return true;
     }
 
-    private void award(Player player, Game game, GameSettings settings, PlayerResult placed) {
+    /** @param tier Gift Drop: the tier the gift hid, whose rewards replace the place's; null otherwise */
+    private void award(Player player, Game game, GameSettings settings, PlayerResult placed, int points, String tier) {
         GameType type = game.getGameType();
         ChatGamesPlayer data = ChatGamesPlayerManager.get(player.getUniqueId());
         if (data != null) {
             data.incrementStat(Stat.WINS, 1);
             data.incrementStat(Stat.wins(type), 1);
         }
-        ChatGamesWinEvent win = new ChatGamesWinEvent(player, type, placed.getPlace(), placed.getTime(), settings.getPoints());
+        ChatGamesWinEvent win = new ChatGamesWinEvent(player, type, placed.getPlace(), placed.getTime(), points);
         Bukkit.getPluginManager().callEvent(win);
         if (win.getPoints() > 0) {
             TopManager.addPoints(player, win.getPoints());
@@ -125,7 +184,10 @@ public final class AnswerHandler {
         if (ConfigValue.getBoolean(ConfigPaths.FASTEST_TYPERS_TOP)) {
             TopManager.recordTime(player, type, placed.getTime());
         }
-        if (win.isGiveRewards()) plugin.getGameUtils().giveRewards(type.getConfigKey(), player, placed.getPlace());
+        if (win.isGiveRewards()) {
+            if (tier != null) plugin.getGameUtils().giveTierRewards(type.getConfigKey(), player, tier);
+            else plugin.getGameUtils().giveRewards(type.getConfigKey(), player, placed.getPlace());
+        }
         plugin.getProgressionManager().record(player, Activity.win(type, placed.getTime(), win.getPoints()));
     }
 }

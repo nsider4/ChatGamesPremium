@@ -21,6 +21,7 @@ winning message is hidden from chat (`cancel-message-when-winning`), so nobody c
 | `guess_the_number` | guess a number in a range | lower and upper limit |
 | `trivia` | answer a question | |
 | `word_association` | find the link between three clues | difficulty: easy, medium, hard or mixed |
+| `gift_drop` | open one of several gifts; each hides a prize tier ([below](#gift-drop)) | how many gifts, tiers and their chances, active dates |
 | `count` | count together, one number per message | global only, see [Global Games](Global-Games) |
 
 The words, questions and lists are in `words.yml`: add your own under each game. Trivia
@@ -73,6 +74,34 @@ placeholders:
 
 Put `<center>` at the start of a line in a list message to centre it.
 
+## Gift Drop
+
+A Christmas game (added in 2.0.9). Several gifts drop in one message. Each player can click
+one, each gift opens once, and each hides a tier drawn by chance: by default Common, Rare,
+Legendary or Coal. Every opening is announced, and the end shows what was left unopened.
+
+```yaml
+gift_drop:
+  active-dates: '12-15 to 01-06'   # the rotation only picks it between these days
+  gifts: '3-5'                     # a number or a range, 2 to 8
+  tiers:
+    common:    {chance: 60, points: 1}
+    rare:      {chance: 25, points: 2}
+    legendary: {chance: 5,  points: 5}
+    coal:      {chance: 10, points: 0}
+```
+
+- **Seasonal:** outside `active-dates` (month-day, in the time zone of challenges.yml, and it may
+  run over the new year) the rotation skips it. `/chatgames gift_drop` works any day. Remove
+  the line to play it all year. `active-dates` works on any chat game.
+- **Tiers are yours:** add, rename or remove them. A tier's rewards go in rewards.yml under
+  `gift_drop.rewards.<tier>` (the same format as places); its name and its own `opened`
+  message go in messages.yml under `gift_drop.tiers.<tier>`. Set Coal's chance to 0 to remove it.
+- **Make it year-round:** the Christmas wording is all in messages.yml (`giftText`,
+  `hoverText`, the announcements). Change it to a mystery box or a crate, and remove
+  `active-dates`.
+- It can't be played as a global game. In a game event, places go in the order gifts were opened.
+
 ## Starting a game with your own values
 
 `/chatgames <game> [values]` starts a game now. The values are optional:
@@ -85,6 +114,7 @@ Put `<center>` at the start of a line in a list message to centre it.
 | random, memorize | `<length>` | `/chatgames memorize 5` |
 | trivia | `<question id>` from words.yml | `/chatgames trivia 3` |
 | word_association | `<association id>` from words.yml | `/chatgames word_association creeper` |
+| gift_drop | `<how many gifts>` (2-8) | `/chatgames gift_drop 6` |
 
 Only one game (or race) runs at a time; a command while one runs says so.
 

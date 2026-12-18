@@ -198,7 +198,7 @@ help_command:
   - '&e/chatgames reload &8- &7Reloads the configuration files.'
   - '&6'
   - '&6&lGAME TYPES:'
-  - '&7unscramble, unreverse, reaction, random, fillout, variable, clickable, math, sequence, memorize, guess_the_number, trivia, word_association, hoverable, hunt, mine, place, fish, craft, eat, furnace, tame, shear'
+  - '&7unscramble, unreverse, reaction, random, fillout, variable, clickable, math, sequence, memorize, guess_the_number, trivia, word_association, hoverable, gift_drop, hunt, mine, place, fish, craft, eat, furnace, tame, shear'
   - '&8&m-------------------------------------------------'
 
 #Use <center> in LIST messages to center the messages, the lines with this will be centered!
@@ -558,6 +558,54 @@ trivia:
     - ''
     - '<center>&f%timeToGuess%s &chave passed! &fThe trivia game is now over!'
     - '<center>The correct answer was &e%correct_answer%&f!'
+    - ''
+
+#%gifts% shows the gifts side by side. %gift_count% is how many dropped.
+#When it ends: %opened_list% (who opened what), %unopened% (what nobody opened) and %opened_count%.
+#In opened_message: %player%, %player_displayname%, %tier%, %points% and %gifts_left%.
+gift_drop:
+  giftText: '&c&l[&a&lGift&c&l]'
+  hoverText: '&7Something rattles inside... &eClick to open it!'
+  giftSeparator: '  '
+  tiers:
+    common:
+      name: '&fCommon'
+    rare:
+      name: '&9Rare'
+    legendary:
+      name: '&6&lLEGENDARY'
+      opened: '&6&l» &e%player% &7opened a %tier% &7gift! &8(&f+%points%&8)'
+    coal:
+      name: '&8Coal'
+      opened: '&8» &7%player% opened their gift... it''s &8coal&7. Naughty list!'
+  opened_message: '&8» &a%player% &7opened a %tier% &7gift! &8(&f+%points%&8)'
+  already_opened: '&cYou already opened a gift! Leave some for the others.'
+  gift_taken: '&c%player% already opened that one! Try another gift.'
+  opened_entry: '&f%player% &7(%tier%&7)'
+  list_separator: '&7, '
+  nothing_left: '&7nothing'
+
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r❄ ✯ %prefix%&r ✯ ❄'
+    - ''
+    - '<center>&fSanta dropped &c%gift_count% gifts&f! You can only open &aone&f:'
+    - ''
+    - '<center>%gifts%'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r❄ ✯ %prefix% &r✯ ❄'
+    - ''
+    - '<center>&aOpened: %opened_list%'
+    - '<center>&7Left under the tree: %unopened%'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r❄ ✯ %prefix%&r ✯ ❄'
+    - ''
+    - '<center>&fNobody opened a gift in time!'
+    - '<center>&7Left under the tree: %unopened%'
     - ''
 
 #RACES

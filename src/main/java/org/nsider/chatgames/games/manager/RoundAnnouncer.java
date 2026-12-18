@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Every chat-game message a round sends: the start, the memorise phase, hints,
@@ -54,7 +55,8 @@ public final class RoundAnnouncer {
      * The question, with a line above it: a global game's question number and progress.
      */
     public void announceQuestion(@Nonnull Round round, @Nonnull GameSettings settings, @Nullable Msg header) {
-        Msg message = base(round, settings, "gameStartAnnouncement").component(round.getComponent());
+        Msg message = base(round, settings, "gameStartAnnouncement")
+                .components(round.getComponents(), section(round).getString("giftSeparator", "  "));
         for (Player player : players()) {
             if (!canPlay(player)) continue;
             GameSoundManager.playGameSound(player, "game-start");
@@ -96,13 +98,68 @@ public final class RoundAnnouncer {
         }
     }
 
+    /** Gift Drop: who opened a gift and what it hid. The tier's own {@code opened} message wins over the game's. */
+    public void announceGiftOpened(@Nonnull Game game, @Nonnull Player opener, @Nonnull String tier, int points) {
+        Round round = game.getRound();
+        if (round == null) return;
+        ConfigurationSection section = section(round);
+        String path = section.contains("tiers." + tier + ".opened") ? "tiers." + tier + ".opened" : "opened_message";
+        Msg message = (section.isList(path) ? Msg.of(section.getStringList(path)) : Msg.of(section.getString(path)))
+                .with(placeholders(round, game.getSettings()))
+                .with("%player%", opener.getName())
+                .with("%player_displayname%", opener.getDisplayName())
+                .with("%tier%", tierName(round, tier))
+                .with("%points%", points)
+                .with("%gifts_left%", round.getGifts().size() - game.getResultsByPlace().size());
+        for (Player player : players()) {
+            if (plugin.getGameManager().worldEnabled(player)) message.send(player);
+        }
+        GameSoundManager.playGameSound(opener, "win");
+    }
+
+    /** %unopened%, %opened_list% and %opened_count% for the end of a Gift Drop round. */
+    private static Map<String, String> giftPlaceholders(Game game) {
+        Map<String, String> values = new LinkedHashMap<>();
+        Round round = game.getRound();
+        if (round == null || !round.hasGifts()) return values;
+        ConfigurationSection section = section(round);
+        List<String> unopened = new ArrayList<>();
+        List<String> opened = new ArrayList<>();
+        for (Map.Entry<String, String> gift : round.getGifts().entrySet()) {
+            UUID by = game.openedBy(gift.getKey());
+            String tier = tierName(round, gift.getValue());
+            if (by == null) {
+                unopened.add(tier);
+            } else {
+                opened.add(section.getString("opened_entry", "&f%player% &7(%tier%&7)")
+                        .replace("%player%", String.valueOf(Bukkit.getOfflinePlayer(by).getName()))
+                        .replace("%tier%", tier));
+            }
+        }
+        String joiner = MessageUtils.color(section.getString("list_separator", "&7, "));
+        values.put("%unopened%", unopened.isEmpty() ? section.getString("nothing_left", "&7nothing")
+                : String.join(joiner, unopened));
+        values.put("%opened_list%", opened.isEmpty() ? section.getString("nothing_left", "&7nothing")
+                : String.join(joiner, opened));
+        values.put("%opened_count%", String.valueOf(opened.size()));
+        return values;
+    }
+
+    /** The tier's name from {@code tiers.<tier>.name}, or the tier id with a capital. */
+    private static String tierName(Round round, String tier) {
+        String name = section(round).getString("tiers." + tier + ".name");
+        if (name != null) return name;
+        return tier.isEmpty() ? tier : Character.toUpperCase(tier.charAt(0)) + tier.substring(1);
+    }
+
     public void announceWinners(@Nonnull Game game) {
         Round round = game.getRound();
         GameSettings settings = game.getSettings();
         String none = ConfigManager.getMessagesConfig().getString("no_winner_placeholder", "---");
         Msg message = Msg.of(section(round).getStringList("correct_message"))
                 .with(placeholders(round, settings))
-                .with("%correct_answer%", game.getAnswer());
+                .with("%correct_answer%", game.getAnswer())
+                .with(giftPlaceholders(game));
 
         List<PlayerResult> results = game.getResultsByPlace();
         for (int place = 1; place <= game.getMaxWinners(); place++) {
@@ -119,7 +176,8 @@ public final class RoundAnnouncer {
         for (Player player : players()) {
             if (!plugin.getGameManager().worldEnabled(player)) continue;
             message.send(player);
-            if (game.hasResult(player.getUniqueId())) {
+            // Gift Drop played the sound as each gift was opened
+            if (game.hasResult(player.getUniqueId()) && (round == null || !round.hasGifts())) {
                 GameSoundManager.playGameSound(player, "win");
             }
         }
@@ -129,7 +187,8 @@ public final class RoundAnnouncer {
         Round round = game.getRound();
         Msg message = Msg.of(section(round).getStringList("time_expired_message"))
                 .with(placeholders(round, game.getSettings()))
-                .with("%correct_answer%", game.getAnswer());
+                .with("%correct_answer%", game.getAnswer())
+                .with(giftPlaceholders(game));
         for (Player player : players()) {
             if (!plugin.getGameManager().worldEnabled(player)) continue;
             message.send(player);

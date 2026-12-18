@@ -1,6 +1,7 @@
 package org.nsider.chatgames.games.round;
 
 import org.nsider.chatgames.api.GameType;
+import org.nsider.chatgames.games.round.generators.GiftDropRoundGenerator;
 import org.nsider.chatgames.games.round.generators.MathRoundGenerator;
 import org.nsider.chatgames.games.round.generators.MemorizeRoundGenerator;
 import org.nsider.chatgames.games.round.generators.SequenceRoundGenerator;
@@ -35,6 +36,7 @@ public final class RoundGenerators {
         GENERATORS.put(GameType.VARIABLE, new VariableRoundGenerator());
         GENERATORS.put(GameType.MEMORIZE, new MemorizeRoundGenerator());
         GENERATORS.put(GameType.WORD_ASSOCIATION, new WordAssociationRoundGenerator());
+        GENERATORS.put(GameType.GIFT_DROP, new GiftDropRoundGenerator());
     }
 
     private RoundGenerators() {}

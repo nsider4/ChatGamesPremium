@@ -56,6 +56,7 @@ game-names:
   memorize: 'Memorize'
   word_association: 'Word Association'
   trivia: 'Trivia'
+  gift_drop: 'Gift Drop'
   count: 'Count'
   hunt: 'Hunt'
   mine: 'Mine'
@@ -81,6 +82,7 @@ game-icons:
   fillout: paper
   hoverable: ender_eye
   word_association: lead
+  gift_drop: chest
   count: clock
   hunt: iron_sword
   place: grass_block

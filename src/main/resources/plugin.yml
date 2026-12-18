@@ -1,6 +1,6 @@
 name: ChatGames-Premium
 author: Nsider
-version: 2.0.8
+version: 2.0.9
 main: org.nsider.chatgames.ChatGames
 api-version: '1.13'
 # All scheduling goes through ChatGamesScheduler, which uses Folia's region schedulers there
@@ -37,6 +37,7 @@ permissions:
       chatgames.start.sequence: true
       chatgames.start.fillout: true
       chatgames.start.hoverable: true
+      chatgames.start.gift_drop: true
       chatgames.start.hunt: true
       chatgames.start.place: true
       chatgames.start.mine: true
@@ -159,6 +160,9 @@ permissions:
     default: op
   chatgames.start.clickable:
     description: 'Allows starting clickable by command.'
+    default: op
+  chatgames.start.gift_drop:
+    description: 'Allows starting gift_drop by command.'
     default: op
   chatgames.start.random:
     description: 'Allows starting random by command.'

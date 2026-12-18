@@ -77,6 +77,40 @@ test(exclusive: true, "unscramble with two winners rewards both players") {
     kit.command("chatgames stop")
 }
 
+test(exclusive: true, "a player opens a gift") {
+    def bot = kit.bot("Elf").join()
+    bot.custom("play", "start", solverData())
+    kit.command("chatgames gift_drop 3")
+    try {
+        bot.awaitReceived("chat", "Santa dropped 3 gifts", 200)
+        // common/rare/legendary say "opened a ... gift", coal says "opened their gift"
+        bot.awaitReceived("chat", "Elf opened (a|their)", 300)
+    } finally {
+        bot.custom("play", "stop")
+        kit.command("chatgames stop")
+    }
+}
+
+test(exclusive: true, "a gift opens only once") {
+    def global = YamlConfiguration.loadConfiguration(dataFile("global_games.yml"))
+    global.set("triggers.chance-after-game", 0)
+    kit.config(["global_games.yml": global.saveToString()])
+    def first = kit.bot("Rudolph").join()
+    def second = kit.bot("Comet").join()
+    // both click the first gift; the second is slower and finds it open
+    first.custom("play", "start", solverData())
+    second.custom("play", "start", solverData() + [delayMs: 2500])
+    kit.command("chatgames gift_drop 2")
+    try {
+        first.awaitReceived("chat", "Rudolph opened (a|their)", 300)
+        second.awaitReceived("chat", "Rudolph already opened that one", 300)
+    } finally {
+        first.custom("play", "stop")
+        second.custom("play", "stop")
+    }
+    kit.command("chatgames stop")
+}
+
 test(exclusive: true, "stop ends the running game with no winner") {
     def bot = kit.bot("Watcher").join()
     kit.command("chatgames reaction")
@@ -118,7 +152,7 @@ test(exclusive: true, "tab completion lists the games, races and commands") {
     kit.op(bot.player())
     def all = bot.tabComplete("/chatgames ")
     def wanted = ["unscramble", "unreverse", "reaction", "fillout", "random", "math", "variable", "trivia", "clickable", "hoverable",
-                  "sequence", "memorize", "guess_the_number", "word_association",
+                  "sequence", "memorize", "guess_the_number", "word_association", "gift_drop",
                   "hunt", "mine", "place", "fish", "craft", "eat", "furnace", "tame", "shear",
                   "stop", "toggle", "points", "top", "reload", "menu"]
     assert all.containsAll(wanted), "missing " + (wanted - all) + " in " + all

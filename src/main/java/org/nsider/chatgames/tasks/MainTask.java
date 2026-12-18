@@ -6,6 +6,7 @@ import org.nsider.chatgames.config.ConfigManager;
 import org.nsider.chatgames.config.settings.ConfigPaths;
 import org.nsider.chatgames.config.settings.ConfigValue;
 import org.nsider.chatgames.api.GameType;
+import org.nsider.chatgames.games.round.GameSettings;
 import org.nsider.chatgames.managers.PresetManager;
 import org.nsider.chatgames.utils.management.ChatGamesScheduler;
 import org.nsider.inventorymanager.extras.Nonnull;
@@ -186,7 +187,10 @@ public class MainTask {
         if (type.isRace()) {
             return Math.max(0, ConfigManager.getRaces().getInt(type.getConfigKey() + ".weight", 1));
         }
-        return plugin.getGameConfigManager().settings(type).getWeight();
+        GameSettings settings = plugin.getGameConfigManager().settings(type);
+        // A seasonal game (active-dates) sits out the rest of the year; it can still be started by command
+        if (!settings.isActiveOn(java.time.LocalDate.now(plugin.getProgressionManager().getChallenges().getZone()))) return 0;
+        return settings.getWeight();
     }
 
     /**

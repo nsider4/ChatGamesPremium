@@ -16,8 +16,8 @@ import java.util.Set;
 import java.util.function.Function;
 
 /**
- * Adds the sections that came after a server's config files were made (Tame and Shear, and
- * the /chatgames discord messages, added after 2.0.0), copied as text from the jar's files so
+ * Adds the sections that came after a server's config files were made (Tame and Shear, the
+ * /chatgames discord messages, and Gift Drop in 2.0.9, all added after 2.0.0), copied as text from the jar's files so
  * their comments come along.
  *
  * <p>Each section is offered once: {@code .added-sections} in the data folder lists the ones
@@ -33,7 +33,10 @@ final class BuiltInSections {
             "global_games.yml:games.tame", "global_games.yml:games.shear",
             "menus.yml:game-names.tame", "menus.yml:game-names.shear",
             "menus.yml:game-icons.tame", "menus.yml:game-icons.shear",
-            "messages.yml:discord");
+            "messages.yml:discord",
+            "games.yml:gift_drop", "messages.yml:gift_drop", "rewards.yml:gift_drop",
+            "menus.yml:game-names.gift_drop", "menus.yml:game-icons.gift_drop",
+            "discord.yml:styles.gift_drop");
     static final String RECORD = ".added-sections";
 
     private BuiltInSections() {}

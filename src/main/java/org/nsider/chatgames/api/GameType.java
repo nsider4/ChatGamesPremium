@@ -47,6 +47,8 @@ public final class GameType {
     public static final GameType FILLOUT = builtIn("fillout", Kind.CHAT);
     public static final GameType HOVERABLE = builtIn("hoverable", Kind.CHAT);
     public static final GameType WORD_ASSOCIATION = builtIn("word_association", Kind.CHAT);
+    /** Several gifts drop at once; each player opens one, and each hides a prize tier. */
+    public static final GameType GIFT_DROP = builtIn("gift_drop", Kind.CHAT);
     /** Counting together in chat; only played as a global game. */
     public static final GameType COUNT = builtIn("count", Kind.GLOBAL_ONLY);
     public static final GameType HUNT = builtIn("hunt", Kind.RACE);

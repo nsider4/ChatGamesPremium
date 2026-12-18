@@ -52,6 +52,7 @@ styles:
   guess_the_number: {color: '#FF9800', emoji: ':question:'}
   trivia: {color: '#3F51B5', emoji: ':books:'}
   word_association: {color: '#009688', emoji: ':link:'}
+  gift_drop: {color: '#C0392B', emoji: ':gift:'}
   count: {color: '#607D8B', emoji: ':1234:'}
   hunt: {color: '#C0392B', emoji: ':crossed_swords:'}
   mine: {color: '#7F8C8D', emoji: ':pick:'}
